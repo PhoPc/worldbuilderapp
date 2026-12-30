@@ -44,8 +44,8 @@ export function Level3dTopBar({
   const toggleRightPanel = useAppStore((state) => state.toggleRightPanel);
 
   return (
-    <header className="wb-drag flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-panel px-2.5 whitespace-nowrap">
-      <img src="./applogo.svg" alt={t('app.title')} className="mr-0.5 h-6 w-6 shrink-0 object-contain" />
+    <header data-tauri-drag-region className="wb-drag flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-panel px-2.5 whitespace-nowrap">
+      <img src="./applogo.png" alt={t('app.title')} className="pointer-events-none mr-0.5 h-6 w-6 shrink-0 object-contain" />
 
       <MainMenu
         onNew2dProject={onNew2dProject}
@@ -56,7 +56,7 @@ export function Level3dTopBar({
         onBackToHub={onBackToHub}
       />
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button type="button" onClick={onSave} title={`${t('common.save')} (Ctrl+S)`} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] px-2 text-xs font-medium text-foreground hover:bg-hover">
         <Save className="h-3.5 w-3.5 text-muted" />
@@ -69,7 +69,7 @@ export function Level3dTopBar({
         <span className="hidden xl:inline">{t('common.open')}</span>
       </button>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button type="button" disabled={!canUndo} onClick={undo} title={`${t('common.undo')} (Ctrl+Z)`} aria-label={t('common.undo')} className="flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent">
         <Undo2 className="h-3.5 w-3.5 text-muted" />
@@ -81,7 +81,7 @@ export function Level3dTopBar({
         <span className="hidden 2xl:inline">{t('common.redo')}</span>
       </button>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button type="button" onClick={toggleSnap} role="switch" aria-checked={snapEnabled} className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border px-2 text-xs font-medium ${snapEnabled ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong bg-surface text-muted hover:bg-hover'}`}>
         <Magnet className={`h-3.5 w-3.5 ${snapEnabled ? 'text-accent' : 'text-muted'}`} />
@@ -97,20 +97,20 @@ export function Level3dTopBar({
         <span className="font-mono text-[11px] text-muted">{t('common.meters')}</span>
       </label>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={openExportMinimapModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground hover:border-accent hover:bg-accent-soft">
+      <button type="button" onClick={openExportMinimapModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-2 text-xs font-medium text-foreground hover:border-accent hover:bg-accent-soft xl:px-2.5">
         <MapIcon className="h-3.5 w-3.5 text-accent" />
         <span>{t('level3d.exportMinimap')}</span>
       </button>
 
-      <button type="button" onClick={openExport3dModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] bg-accent px-2.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
+      <button type="button" onClick={openExport3dModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] bg-accent px-2 text-xs font-semibold text-accent-foreground hover:bg-accent-hover xl:px-2.5">
         <Box className="h-3.5 w-3.5" />
         <span>{t('level3d.export3dScene')}</span>
       </button>
 
-      <div className="ml-auto flex min-w-0 items-center gap-1 pl-2">
-        <span className="truncate rounded-[4px] border border-border bg-input px-2 py-0.5 text-[11px] font-medium text-muted">
+      <div data-tauri-drag-region className="ml-auto flex min-w-0 items-center gap-1 pl-2">
+        <span className="pointer-events-none hidden max-w-[140px] truncate rounded-[4px] border border-border bg-input px-2 py-0.5 text-[11px] font-medium text-muted lg:inline-block">
           {projectName}
         </span>
         <button

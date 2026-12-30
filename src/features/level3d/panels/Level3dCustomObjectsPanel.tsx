@@ -80,6 +80,7 @@ export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData('application/x-wb-custom-asset-id', asset.id);
+                event.dataTransfer.setData('text/plain', `wb3d-asset:${asset.id}`);
                 event.dataTransfer.effectAllowed = 'copy';
               }}
               onClick={() => addCustomObjectInstance(asset.id)}

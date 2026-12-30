@@ -73,6 +73,7 @@ export const StampLibPanel = memo(function StampLibPanel() {
               draggable
               onDragStart={(event) => {
                 event.dataTransfer.setData('application/x-wb-stamp-id', stamp.id);
+                event.dataTransfer.setData('text/plain', `wb2d-stamp:${stamp.id}`);
                 event.dataTransfer.effectAllowed = 'copy';
                 setSelectedStampId(stamp.id);
               }}

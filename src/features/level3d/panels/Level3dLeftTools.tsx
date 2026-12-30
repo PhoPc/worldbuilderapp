@@ -24,7 +24,9 @@ import { useLevel3dStore } from '../store/useLevel3dStore';
 import type { EditorCameraMode, PrimitiveKind, TransformTool } from '../types';
 
 function startLevel3dDrag(event: React.DragEvent<HTMLButtonElement>, payload: Record<string, string>) {
-  event.dataTransfer.setData(LEVEL3D_DND_MIME, JSON.stringify(payload));
+  const serialized = JSON.stringify(payload);
+  event.dataTransfer.setData(LEVEL3D_DND_MIME, serialized);
+  event.dataTransfer.setData('text/plain', `wb3d-item:${serialized}`);
   event.dataTransfer.effectAllowed = 'copy';
 }
 

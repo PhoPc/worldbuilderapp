@@ -169,14 +169,15 @@ export function Level3dViewport() {
       return hit ? { x: snap(hit.x), y: Math.max(0, hit.y), z: snap(hit.z) } : undefined;
     };
 
-    const assetId = event.dataTransfer.getData('application/x-wb-custom-asset-id');
+    const plain = event.dataTransfer.getData('text/plain');
+    const assetId = event.dataTransfer.getData('application/x-wb-custom-asset-id') || (plain.startsWith('wb3d-asset:') ? plain.slice(11) : '');
     if (assetId) {
       event.preventDefault();
       addCustomObjectInstance(assetId, computePos());
       return;
     }
 
-    const rawItem = event.dataTransfer.getData(LEVEL3D_DND_MIME);
+    const rawItem = event.dataTransfer.getData(LEVEL3D_DND_MIME) || (plain.startsWith('wb3d-item:') ? plain.slice(10) : '');
     if (!rawItem) return;
     event.preventDefault();
     try {
@@ -205,11 +206,10 @@ export function Level3dViewport() {
     <main
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas"
       onDragOver={(event) => {
-        if (
-          event.dataTransfer.types.includes('application/x-wb-custom-asset-id') ||
-          event.dataTransfer.types.includes(LEVEL3D_DND_MIME)
-        ) {
+        const types = event.dataTransfer.types;
+        if (types.includes('application/x-wb-custom-asset-id') || types.includes(LEVEL3D_DND_MIME) || types.includes('text/plain')) {
           event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
         }
       }}
       onDrop={handleDropItem}

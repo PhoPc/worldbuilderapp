@@ -132,7 +132,7 @@ export async function loadProjectBlob(
   blob: Blob,
   expectedType: ProjectType | undefined,
   translate: TranslateFn,
-  fileTarget?: { fileHandle?: FileSystemFileHandle; electronPath?: string; fileName?: string },
+  fileTarget?: { fileHandle?: FileSystemFileHandle; desktopPath?: string; fileName?: string },
 ): Promise<boolean> {
   const appStore = useAppStore.getState();
   try {
@@ -207,7 +207,7 @@ export async function openProjectFromDisk(
   if (picked.status === 'cancelled' || !picked.blob) return false;
   return loadProjectBlob(picked.blob, expectedType, translate, {
     fileHandle: picked.fileHandle,
-    electronPath: picked.electronPath,
+    desktopPath: picked.desktopPath,
     fileName: picked.fileName,
   });
 }

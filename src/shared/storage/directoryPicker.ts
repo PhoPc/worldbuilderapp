@@ -1,4 +1,4 @@
-import { getElectronApi } from './electronBridge';
+import { getDesktopApi } from './desktopBridge';
 
 interface DirectoryHandleLike {
   name: string;
@@ -14,9 +14,9 @@ export type DirectoryPickResult =
   | { status: 'unsupported' };
 
 export async function pickDirectoryName(): Promise<DirectoryPickResult> {
-  const electronApi = getElectronApi();
-  if (electronApi) {
-    const picked = await electronApi.pickDirectory();
+  const desktopApi = getDesktopApi();
+  if (desktopApi) {
+    const picked = await desktopApi.pickDirectory();
     return picked ? { status: 'selected', name: picked } : { status: 'cancelled' };
   }
 

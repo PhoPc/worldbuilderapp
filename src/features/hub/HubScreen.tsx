@@ -1,6 +1,6 @@
 import { Box, FolderOpen, History, Map as MapIcon } from 'lucide-react';
 import { WindowControls } from '../../shared/components/WindowControls';
-import { getElectronApi } from '../../shared/storage/electronBridge';
+import { getDesktopApi } from '../../shared/storage/desktopBridge';
 import { useAppStore } from '../../shared/store/useAppStore';
 import { useTranslation } from '../../shared/i18n';
 import type { AutoSaveRecord } from '../../shared/storage/projectDb';
@@ -29,17 +29,17 @@ export function HubScreen({
 }: HubScreenProps) {
   const { t } = useTranslation();
   const openNew2dModal = useAppStore((state) => state.openNew2dModal);
-  const isDesktop = getElectronApi() !== null;
+  const isDesktop = getDesktopApi() !== null;
 
   return (
     <div className="wb-scroll relative flex h-screen w-screen flex-col items-center justify-center overflow-y-auto bg-app px-6 py-8 text-foreground">
       {isDesktop && (
-        <div className="wb-drag absolute top-0 right-0 left-0 flex h-9 items-center justify-end px-2">
+        <div data-tauri-drag-region className="wb-drag absolute top-0 right-0 left-0 flex h-9 items-center justify-end px-2">
           <WindowControls />
         </div>
       )}
       <div className="mb-6 flex items-center gap-3">
-        <img src="./applogo.svg" alt={t('app.title')} className="h-10 w-10 shrink-0 object-contain" />
+        <img src="./applogo.png" alt={t('app.title')} className="h-10 w-10 shrink-0 object-contain" />
         <div>
           <h1 className="text-xl font-bold tracking-tight text-foreground">{t('app.title')}</h1>
           <p className="text-xs text-muted">{t('app.subtitle')}</p>

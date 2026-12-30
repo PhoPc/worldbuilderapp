@@ -26,7 +26,7 @@ export function WalkHudOverlay({
           <PersonStanding className="h-4 w-4 shrink-0 text-accent" />
           <span>{t('level3d.walkModeActive')}</span>
         </span>
-        <span className="hidden min-w-0 truncate font-mono text-[10px] leading-none text-muted md:inline">
+        <span className="hidden min-w-0 truncate font-mono text-[10px] leading-none text-muted lg:inline">
           {t('level3d.walkControlsHint')}
         </span>
         <button

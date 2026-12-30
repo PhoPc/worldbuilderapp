@@ -74,6 +74,16 @@ export const SceneTextNode = memo(function SceneTextNode({
   useEffect(() => () => edgesGeo?.dispose(), [edgesGeo]);
   useEffect(() => () => outlineMat.dispose(), [outlineMat]);
 
+  useEffect(() => {
+    if (item.orientation !== 'world' || !groupRef.current) return;
+    groupRef.current.rotation.set(
+      THREE.MathUtils.degToRad(item.rotation.x),
+      THREE.MathUtils.degToRad(item.rotation.y),
+      THREE.MathUtils.degToRad(item.rotation.z),
+    );
+    groupRef.current.updateMatrixWorld();
+  }, [item.orientation, item.rotation.x, item.rotation.y, item.rotation.z]);
+
   useFrame(({ camera }) => {
     if (item.orientation !== 'billboard' || !groupRef.current) return;
     if (!groupRef.current.quaternion.equals(camera.quaternion)) {

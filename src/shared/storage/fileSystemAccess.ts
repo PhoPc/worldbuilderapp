@@ -1,5 +1,5 @@
 import type { ProjectType } from '../types/app';
-import { getElectronApi } from './electronBridge';
+import { getDesktopApi } from './desktopBridge';
 
 interface FileHandleExtended extends FileSystemFileHandle {
   queryPermission?: (descriptor?: { mode?: 'read' | 'readwrite' }) => Promise<PermissionState>;
@@ -19,7 +19,7 @@ type WindowWithPickers = Window & {
 
 export interface ActiveFileTarget {
   fileHandle?: FileSystemFileHandle;
-  electronPath?: string;
+  desktopPath?: string;
   fileName?: string;
 }
 
@@ -53,7 +53,7 @@ export interface SaveProjectResult {
   status: 'saved' | 'cancelled';
   fileName?: string;
   fileHandle?: FileSystemFileHandle;
-  electronPath?: string;
+  desktopPath?: string;
 }
 
 export async function acquireSaveFileHandle(options: {
@@ -69,7 +69,7 @@ export async function acquireSaveFileHandle(options: {
     : `${suggestedName}.${extension}`;
   const current = activeTargets.get(projectType);
 
-  if (getElectronApi()) {
+  if (getDesktopApi()) {
     return { status: 'ready', fileName: fullName };
   }
 
@@ -114,20 +114,20 @@ export async function saveProjectBlob(options: {
     : `${suggestedName}.${extension}`);
   const current = activeTargets.get(projectType);
 
-  const electronApi = getElectronApi();
-  if (electronApi) {
+  const desktopApi = getDesktopApi();
+  if (desktopApi) {
     const buffer = await blob.arrayBuffer();
-    const res = await electronApi.saveFile({
+    const res = await desktopApi.saveFile({
       data: buffer,
       suggestedName: fullName,
       extension,
       description,
-      existingPath: forceSaveAs ? null : current?.electronPath,
+      existingPath: forceSaveAs ? null : current?.desktopPath,
       forceSaveAs,
     });
     if (!res) return { status: 'cancelled' };
-    setActiveFileTarget(projectType, { electronPath: res.filePath, fileName: res.fileName });
-    return { status: 'saved', fileName: res.fileName, electronPath: res.filePath };
+    setActiveFileTarget(projectType, { desktopPath: res.filePath, fileName: res.fileName });
+    return { status: 'saved', fileName: res.fileName, desktopPath: res.filePath };
   }
 
   const targetHandle = preacquiredHandle ?? (!forceSaveAs ? current?.fileHandle : undefined);
@@ -163,7 +163,7 @@ export interface PickProjectFileResult {
   fileName?: string;
   blob?: Blob;
   fileHandle?: FileSystemFileHandle;
-  electronPath?: string;
+  desktopPath?: string;
 }
 
 function pickWithFileInput(acceptExtensions: readonly string[]): Promise<PickProjectFileResult> {
@@ -200,9 +200,9 @@ export async function pickProjectFile(options: {
 }): Promise<PickProjectFileResult> {
   const { acceptExtensions, description } = options;
 
-  const electronApi = getElectronApi();
-  if (electronApi) {
-    const res = await electronApi.openFile({
+  const desktopApi = getDesktopApi();
+  if (desktopApi) {
+    const res = await desktopApi.openFile({
       extensions: [...acceptExtensions],
       description,
     });
@@ -211,7 +211,7 @@ export async function pickProjectFile(options: {
       status: 'picked',
       fileName: res.fileName,
       blob: new Blob([res.data]),
-      electronPath: res.filePath,
+      desktopPath: res.filePath,
     };
   }
 

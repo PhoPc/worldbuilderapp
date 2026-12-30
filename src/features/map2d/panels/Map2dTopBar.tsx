@@ -49,8 +49,8 @@ export function Map2dTopBar({
   const toggleRightPanel = useAppStore((state) => state.toggleRightPanel);
 
   return (
-    <header className="wb-drag flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-panel px-2.5 whitespace-nowrap">
-      <img src="./applogo.svg" alt={t('app.title')} className="mr-0.5 h-6 w-6 shrink-0 object-contain" />
+    <header data-tauri-drag-region className="wb-drag flex h-11 shrink-0 items-center gap-1.5 overflow-hidden border-b border-border bg-panel px-2.5 whitespace-nowrap">
+      <img src="./applogo.png" alt={t('app.title')} className="pointer-events-none mr-0.5 h-6 w-6 shrink-0 object-contain" />
 
       <MainMenu
         onNew2dProject={onNew2dProject}
@@ -61,7 +61,7 @@ export function Map2dTopBar({
         onBackToHub={onBackToHub}
       />
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button
         type="button"
@@ -74,7 +74,7 @@ export function Map2dTopBar({
         {isDirty && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
       </button>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button type="button" onClick={undo} disabled={!canUndo} title={`${t('common.undo')} (Ctrl+Z)`} aria-label={t('common.undo')} className="flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
         <Undo2 className="h-3.5 w-3.5 text-muted" />
@@ -86,7 +86,7 @@ export function Map2dTopBar({
         <span className="hidden xl:inline">{t('common.redo')}</span>
       </button>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button type="button" onClick={zoomIn} title={t('map2d.zoomIn')} aria-label={t('map2d.zoomIn')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-foreground hover:bg-hover">
         <ZoomIn className="h-3.5 w-3.5" />
@@ -98,23 +98,23 @@ export function Map2dTopBar({
         <ZoomOut className="h-3.5 w-3.5" />
       </button>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
       <button type="button" onClick={openExportModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] bg-accent px-2.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
         <Download className="h-3.5 w-3.5" />
         <span>{t('common.export')}</span>
       </button>
 
-      <div className="h-5 w-px shrink-0 bg-border" />
+      <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />
 
-      <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-1 text-xs">
-        <span className="shrink-0 font-semibold text-muted">{t('map2d.mapInformation')}:</span>
-        <span className="truncate font-medium text-foreground">{projectName}</span>
-        <span className="shrink-0 rounded-[3px] border border-border bg-input px-1.5 py-0.5 font-mono text-[11px] text-muted">
+      <div data-tauri-drag-region className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-1 text-xs">
+        <span className="pointer-events-none shrink-0 font-semibold text-muted">{t('map2d.mapInformation')}:</span>
+        <span className="pointer-events-none truncate font-medium text-foreground">{projectName}</span>
+        <span className="pointer-events-none shrink-0 rounded-[3px] border border-border bg-input px-1.5 py-0.5 font-mono text-[11px] text-muted">
           {width} × {height} {t('common.pixels')}
         </span>
         {activeLayerName && (
-          <span className="hidden shrink-0 truncate rounded-[3px] border border-border bg-input px-1.5 py-0.5 text-[11px] text-subtle lg:inline">
+          <span className="pointer-events-none hidden shrink-0 truncate rounded-[3px] border border-border bg-input px-1.5 py-0.5 text-[11px] text-subtle lg:inline">
             {activeLayerName}
           </span>
         )}

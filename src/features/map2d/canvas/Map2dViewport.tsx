@@ -124,7 +124,10 @@ export function Map2dViewport({ isSpacePanning }: Map2dViewportProps) {
 
   const handleDropStamp = (event: React.DragEvent<HTMLElement>) => {
     event.preventDefault();
-    const stampId = event.dataTransfer.getData('application/x-wb-stamp-id');
+    const plain = event.dataTransfer.getData('text/plain');
+    const stampId =
+      event.dataTransfer.getData('application/x-wb-stamp-id') ||
+      (plain.startsWith('wb2d-stamp:') ? plain.slice(11) : '');
     const container = containerRef.current;
     if (!stampId || !container) return;
     const rect = container.getBoundingClientRect();
@@ -207,8 +210,10 @@ export function Map2dViewport({ isSpacePanning }: Map2dViewportProps) {
         }
       }}
       onDragOver={(event) => {
-        if (event.dataTransfer.types.includes('application/x-wb-stamp-id')) {
+        const types = event.dataTransfer.types;
+        if (types.includes('application/x-wb-stamp-id') || types.includes('text/plain')) {
           event.preventDefault();
+          event.dataTransfer.dropEffect = 'copy';
         }
       }}
       onDrop={handleDropStamp}

@@ -161,15 +161,11 @@
 }
 
 .wb-drag {
-  -webkit-app-region: drag;
+  user-select: none;
 }
 
-.wb-no-drag,
-.wb-drag button,
-.wb-drag input,
-.wb-drag [role="combobox"],
-.wb-drag label {
-  -webkit-app-region: no-drag;
+.wb-no-drag {
+  user-select: auto;
 }
 
 .wb-scroll {

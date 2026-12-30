@@ -71,7 +71,7 @@ export const Map2dMorphSection = memo(function Map2dMorphSection() {
             max={400}
             value={morphSize}
             onChange={(event) => setMorphSize(Number(event.target.value))}
-            className="h-6 w-full rounded border border-border-strong bg-surface px-1.5 text-[10px] text-foreground outline-none focus:border-accent"
+            className="h-6 w-full rounded border border-border-strong bg-input px-1.5 font-mono text-[10px] text-foreground outline-none focus:border-accent"
           />
         </label>
         <label className="space-y-0.5">
@@ -82,7 +82,7 @@ export const Map2dMorphSection = memo(function Map2dMorphSection() {
             max={100}
             value={morphStrength}
             onChange={(event) => setMorphStrength(Number(event.target.value))}
-            className="h-6 w-full rounded border border-border-strong bg-surface px-1.5 text-[10px] text-foreground outline-none focus:border-accent"
+            className="h-6 w-full rounded border border-border-strong bg-input px-1.5 font-mono text-[10px] text-foreground outline-none focus:border-accent"
           />
         </label>
         <label className="space-y-0.5">
@@ -93,7 +93,7 @@ export const Map2dMorphSection = memo(function Map2dMorphSection() {
             max={100}
             value={morphHardness}
             onChange={(event) => setMorphHardness(Number(event.target.value))}
-            className="h-6 w-full rounded border border-border-strong bg-surface px-1.5 text-[10px] text-foreground outline-none focus:border-accent"
+            className="h-6 w-full rounded border border-border-strong bg-input px-1.5 font-mono text-[10px] text-foreground outline-none focus:border-accent"
           />
         </label>
       </div>

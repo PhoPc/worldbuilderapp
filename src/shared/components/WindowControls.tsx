@@ -1,8 +1,8 @@
 import { Minus, Square, X } from 'lucide-react';
-import { getElectronApi } from '../storage/electronBridge';
+import { getDesktopApi } from '../storage/desktopBridge';
 
 export function WindowControls() {
-  const api = getElectronApi();
+  const api = getDesktopApi();
   if (!api) return null;
 
   return (

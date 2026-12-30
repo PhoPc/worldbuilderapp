@@ -10,7 +10,7 @@ import { SettingsModal } from '../shared/components/SettingsModal';
 import { ToastContainer } from '../shared/components/ToastContainer';
 import { UnsavedChangesModal } from '../shared/components/UnsavedChangesModal';
 import { useTranslation } from '../shared/i18n';
-import { getElectronApi } from '../shared/storage/electronBridge';
+import { getDesktopApi } from '../shared/storage/desktopBridge';
 import { clearActiveFileTarget } from '../shared/storage/fileSystemAccess';
 import { deleteSavedProject, getAutoSaveDraft, type AutoSaveRecord } from '../shared/storage/projectDb';
 import { useAppStore } from '../shared/store/useAppStore';
@@ -108,7 +108,7 @@ export function App() {
   useEffect(() => {
     const closeAppNow = () => {
       bypassBeforeUnloadRef.current = true;
-      const api = getElectronApi();
+      const api = getDesktopApi();
       if (api) {
         void api.forceCloseWindow();
       } else {
@@ -119,10 +119,10 @@ export function App() {
       guardUnsaved(closeAppNow, 'exit');
     };
     window.addEventListener('wb:request-close', handleCloseRequest);
-    const unsubElectron = getElectronApi()?.onWindowCloseRequested(handleCloseRequest);
+    const unsubDesktop = getDesktopApi()?.onWindowCloseRequested(handleCloseRequest);
     return () => {
       window.removeEventListener('wb:request-close', handleCloseRequest);
-      unsubElectron?.();
+      unsubDesktop?.();
     };
   }, [guardUnsaved]);
 

@@ -13,7 +13,7 @@ export function AboutModal() {
       <div className="relative space-y-4 pb-5 text-xs">
         <div className="flex items-center gap-3 rounded-[5px] border border-border bg-surface p-3">
           <img
-            src="./applogo.svg"
+            src="./applogo.png"
             alt={t('app.title')}
             className="h-12 w-12 shrink-0 object-contain"
           />
