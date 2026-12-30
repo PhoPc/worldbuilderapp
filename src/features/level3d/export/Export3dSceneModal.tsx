@@ -1,0 +1,137 @@
+import { useEffect, useState } from 'react';
+import { Box, Download, Loader2 } from 'lucide-react';
+import { Modal } from '../../../shared/components/Modal';
+import { useAppStore } from '../../../shared/store/useAppStore';
+import { useTranslation } from '../../../shared/i18n';
+import { useLevel3dStore } from '../store/useLevel3dStore';
+import {
+  buildSceneLayoutJson,
+  exportSceneToGlb,
+  sanitizeExportBaseName,
+  triggerFileDownload,
+} from './export3dEngine';
+
+export function Export3dSceneModal() {
+  const { t } = useTranslation();
+  const showToast = useAppStore((state) => state.showToast);
+
+  const isOpen = useLevel3dStore((state) => state.isExport3dModalOpen);
+  const closeModal = useLevel3dStore((state) => state.closeExport3dModal);
+  const projectName = useLevel3dStore((state) => state.projectName);
+  const objects = useLevel3dStore((state) => state.objects);
+  const lights = useLevel3dStore((state) => state.lights);
+  const texts = useLevel3dStore((state) => state.texts);
+  const environment = useLevel3dStore((state) => state.environment);
+  const customAssets = useLevel3dStore((state) => state.customAssets);
+
+  const [fileName, setFileName] = useState('level-export');
+  const [includeJson, setIncludeJson] = useState(true);
+  const [isExporting, setIsExporting] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setFileName(sanitizeExportBaseName(projectName, 'level-export'));
+    }
+  }, [isOpen, projectName]);
+
+  const primitiveCount = objects.filter((item) => item.kind !== 'custom').length;
+  const customCount = objects.filter((item) => item.kind === 'custom').length;
+
+  const handleExport = async () => {
+    const baseName = sanitizeExportBaseName(fileName, 'level-export');
+    setIsExporting(true);
+    try {
+      const glbBlob = await exportSceneToGlb(objects, texts);
+      triggerFileDownload(glbBlob, `${baseName}.glb`);
+      if (includeJson) {
+        const jsonText = buildSceneLayoutJson(projectName, objects, customAssets, lights, environment, texts);
+        triggerFileDownload(new Blob([jsonText], { type: 'application/json' }), `${baseName}.json`);
+      }
+      showToast(
+        t('export3d.exportedNotice', {
+          fileName: includeJson ? `${baseName}.glb + .json` : `${baseName}.glb`,
+        }),
+      );
+      closeModal();
+    } catch {
+      showToast(t('export3d.exportError'));
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return (
+    <Modal isOpen={isOpen} title={t('export3d.title')} onClose={closeModal} maxWidthClass="max-w-md">
+      <div className="space-y-4">
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-surface p-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent-soft text-accent">
+            <Box className="h-4.5 w-4.5" />
+          </div>
+          <div className="min-w-0 flex-1 space-y-0.5 text-xs">
+            <p className="font-semibold text-foreground">{t('export3d.summaryTitle')}</p>
+            <p className="text-[11px] text-muted">
+              {t('export3d.summaryStats', {
+                total: objects.length,
+                primitives: primitiveCount,
+                custom: customCount,
+              })}
+            </p>
+            <p className="text-[10px] text-subtle">{t('export3d.excludesHint')}</p>
+          </div>
+        </div>
+
+        <label className="block space-y-1">
+          <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+            {t('export3d.fileName')}
+          </span>
+          <div className="flex items-center overflow-hidden rounded-md border border-border-strong bg-surface focus-within:border-accent">
+            <input
+              type="text"
+              value={fileName}
+              onChange={(event) => setFileName(event.target.value)}
+              className="h-8 min-w-0 flex-1 bg-transparent px-2.5 text-xs text-foreground outline-none"
+            />
+            <span className="border-l border-border bg-panel px-2.5 font-mono text-[11px] text-muted">
+              .glb
+            </span>
+          </div>
+        </label>
+
+        <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-3 py-2 text-xs hover:border-border-strong">
+          <input
+            type="checkbox"
+            checked={includeJson}
+            onChange={(event) => setIncludeJson(event.target.checked)}
+            className="h-3.5 w-3.5 accent-accent"
+          />
+          <span className="flex-1 text-foreground">{t('export3d.includeJson')}</span>
+          <span className="font-mono text-[10px] text-muted">.json</span>
+        </label>
+
+        <div className="flex items-center justify-end gap-2 border-t border-border pt-3">
+          <button
+            type="button"
+            disabled={isExporting}
+            onClick={closeModal}
+            className="h-8 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-50"
+          >
+            {t('common.cancel')}
+          </button>
+          <button
+            type="button"
+            disabled={isExporting || objects.length === 0}
+            onClick={() => void handleExport()}
+            className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
+          >
+            {isExporting ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            <span>{isExporting ? t('export3d.exporting') : t('export3d.exportButton')}</span>
+          </button>
+        </div>
+      </div>
+    </Modal>
+  );
+}

@@ -1,0 +1,55 @@
+import { useAppStore } from '../../../shared/store/useAppStore';
+import type { EnvironmentLightingState, SceneLight3d, SceneObject3d, SceneText3d } from '../types';
+
+export type Level3dCommand =
+  | { type: 'add-object'; object: SceneObject3d; prevSelectedId: string | null }
+  | { type: 'remove-object'; object: SceneObject3d; index: number; prevSelectedId: string | null }
+  | { type: 'update-object'; objectId: string; before: Partial<SceneObject3d>; after: Partial<SceneObject3d> }
+  | { type: 'add-light'; light: SceneLight3d; prevSelectedLightId: string | null }
+  | { type: 'remove-light'; light: SceneLight3d; index: number; prevSelectedLightId: string | null }
+  | { type: 'update-light'; lightId: string; before: Partial<SceneLight3d>; after: Partial<SceneLight3d> }
+  | { type: 'add-text'; text: SceneText3d; prevSelectedTextId: string | null }
+  | { type: 'remove-text'; text: SceneText3d; index: number; prevSelectedTextId: string | null }
+  | { type: 'update-text'; textId: string; before: Partial<SceneText3d>; after: Partial<SceneText3d> }
+  | { type: 'update-environment'; before: EnvironmentLightingState; after: EnvironmentLightingState };
+
+let undoStack: Level3dCommand[] = [];
+let redoStack: Level3dCommand[] = [];
+
+function getMaxLimit(): number {
+  const configured = useAppStore.getState().preferences.undoLimit;
+  return Math.max(50, Number.isFinite(configured) ? Math.round(configured) : 100);
+}
+
+export function pushLevel3dCommand(command: Level3dCommand): void {
+  undoStack.push(command);
+  const limit = getMaxLimit();
+  if (undoStack.length > limit) {
+    undoStack = undoStack.slice(undoStack.length - limit);
+  }
+  redoStack = [];
+}
+
+export function popLevel3dUndo(): Level3dCommand | null {
+  const cmd = undoStack.pop() ?? null;
+  if (cmd) redoStack.push(cmd);
+  return cmd;
+}
+
+export function popLevel3dRedo(): Level3dCommand | null {
+  const cmd = redoStack.pop() ?? null;
+  if (cmd) undoStack.push(cmd);
+  return cmd;
+}
+
+export function clearLevel3dHistory(): void {
+  undoStack = [];
+  redoStack = [];
+}
+
+export function getLevel3dHistoryFlags(): { canUndo: boolean; canRedo: boolean } {
+  return {
+    canUndo: undoStack.length > 0,
+    canRedo: redoStack.length > 0,
+  };
+}

@@ -1,0 +1,37 @@
+{
+  "appId": "com.worldbuilder.studio",
+  "productName": "WorldBuilder Studio",
+  "icon": "build/icon.png",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/**/*",
+    "build/icon.png",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      "portable",
+      "nsis"
+    ],
+    "icon": "build/icon.png",
+    "signAndEditExecutable": false
+  },
+  "portable": {
+    "artifactName": "${productName}-${version}-Portable.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true
+  },
+  "mac": {
+    "target": "dmg",
+    "icon": "build/icon.png"
+  },
+  "linux": {
+    "target": "AppImage",
+    "icon": "build/icon.png"
+  }
+}

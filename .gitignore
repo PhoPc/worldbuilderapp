@@ -1,0 +1,17 @@
+node_modules/
+dist/
+dist-electron/
+release/
+build/
+src-tauri/target/
+*.exe
+*.msi
+*.wb2d
+*.wb3d
+.env
+.env.local
+.DS_Store
+Thumbs.db
+test-assets/
+
+docs/mockup/

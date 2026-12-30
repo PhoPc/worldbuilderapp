@@ -1,0 +1,243 @@
+@import "tailwindcss";
+
+@theme {
+  --color-app: var(--wb-bg-app);
+  --color-panel: var(--wb-bg-panel);
+  --color-surface: var(--wb-bg-surface);
+  --color-elevated: var(--wb-bg-elevated);
+  --color-hover: var(--wb-bg-hover);
+  --color-canvas: var(--wb-bg-canvas);
+  --color-border: var(--wb-border-subtle);
+  --color-border-strong: var(--wb-border-strong);
+  --color-foreground: var(--wb-text-primary);
+  --color-muted: var(--wb-text-secondary);
+  --color-subtle: var(--wb-text-muted);
+  --color-accent: var(--wb-accent);
+  --color-accent-hover: var(--wb-accent-hover);
+  --color-accent-foreground: var(--wb-accent-foreground);
+  --color-accent-soft: var(--wb-accent-soft);
+  --color-danger: var(--wb-danger);
+  --color-danger-soft: var(--wb-danger-soft);
+  --color-success: var(--wb-success);
+  --color-success-soft: var(--wb-success-soft);
+  --color-badge-2d: var(--wb-badge-2d);
+  --color-badge-2d-bg: var(--wb-badge-2d-bg);
+  --color-badge-3d: var(--wb-badge-3d);
+  --color-badge-3d-bg: var(--wb-badge-3d-bg);
+  --color-axis-x: var(--wb-axis-x);
+  --color-axis-y: var(--wb-axis-y);
+  --color-axis-z: var(--wb-axis-z);
+  --color-swatch-grass: var(--wb-swatch-grass);
+  --color-swatch-sand: var(--wb-swatch-sand);
+  --color-swatch-brick: var(--wb-swatch-brick);
+  --color-swatch-rock: var(--wb-swatch-rock);
+  --color-overlay: var(--wb-overlay);
+}
+
+:root,
+:root[data-theme="light"] {
+  --wb-bg-app: #edf0f4;
+  --wb-bg-panel: #f7f8fa;
+  --wb-bg-surface: #ffffff;
+  --wb-bg-elevated: #ffffff;
+  --wb-bg-hover: #e6ebf2;
+  --wb-bg-canvas: #dfe4ec;
+  --wb-border-subtle: #d5dce6;
+  --wb-border-strong: #b6c2d2;
+  --wb-text-primary: #141b26;
+  --wb-text-secondary: #425066;
+  --wb-text-muted: #68768c;
+  --wb-accent: #2563eb;
+  --wb-accent-hover: #1d4ed8;
+  --wb-accent-foreground: #ffffff;
+  --wb-accent-soft: #dbeafe;
+  --wb-danger: #dc2626;
+  --wb-danger-soft: #fee2e2;
+  --wb-success: #16a34a;
+  --wb-success-soft: #dcfce7;
+  --wb-badge-2d: #1d4ed8;
+  --wb-badge-2d-bg: #dbeafe;
+  --wb-badge-3d: #b45309;
+  --wb-badge-3d-bg: #fef3c7;
+  --wb-axis-x: #e11d48;
+  --wb-axis-y: #16a34a;
+  --wb-axis-z: #2563eb;
+  --wb-swatch-grass: #4d8b46;
+  --wb-swatch-sand: #d4b47c;
+  --wb-swatch-brick: #a85042;
+  --wb-swatch-rock: #737b87;
+  --wb-overlay: rgba(15, 23, 42, 0.42);
+  --wb-grid-line: rgba(30, 41, 59, 0.11);
+  --wb-grid-major: rgba(30, 41, 59, 0.22);
+  --wb-checker-a: #f8fafc;
+  --wb-checker-b: #e2e8f0;
+  --wb-scrollbar-track: transparent;
+  --wb-scrollbar-thumb: rgba(100, 116, 139, 0.35);
+  --wb-scrollbar-thumb-hover: rgba(71, 85, 105, 0.55);
+  --wb-wheel-gradient: conic-gradient(
+    #ef4444,
+    #f59e0b,
+    #eab308,
+    #22c55e,
+    #06b6d4,
+    #3b82f6,
+    #8b5cf6,
+    #ec4899,
+    #ef4444
+  );
+  --wb-color-default: #2d6cdf;
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  --wb-bg-app: #11151d;
+  --wb-bg-panel: #181d27;
+  --wb-bg-surface: #202735;
+  --wb-bg-elevated: #252e3f;
+  --wb-bg-hover: #2c3649;
+  --wb-bg-canvas: #0d1118;
+  --wb-border-subtle: #2b3446;
+  --wb-border-strong: #414e66;
+  --wb-text-primary: #eef2f8;
+  --wb-text-secondary: #b0bccf;
+  --wb-text-muted: #7c8aa1;
+  --wb-accent: #3b82f6;
+  --wb-accent-hover: #60a5fa;
+  --wb-accent-foreground: #0b1120;
+  --wb-accent-soft: rgba(59, 130, 246, 0.18);
+  --wb-danger: #f87171;
+  --wb-danger-soft: rgba(248, 113, 113, 0.16);
+  --wb-success: #4ade80;
+  --wb-success-soft: rgba(74, 222, 128, 0.16);
+  --wb-badge-2d: #93c5fd;
+  --wb-badge-2d-bg: rgba(59, 130, 246, 0.2);
+  --wb-badge-3d: #fcd34d;
+  --wb-badge-3d-bg: rgba(245, 158, 11, 0.2);
+  --wb-axis-x: #fb7185;
+  --wb-axis-y: #4ade80;
+  --wb-axis-z: #60a5fa;
+  --wb-swatch-grass: #3f7d3a;
+  --wb-swatch-sand: #b89861;
+  --wb-swatch-brick: #944336;
+  --wb-swatch-rock: #5f6875;
+  --wb-overlay: rgba(2, 6, 23, 0.65);
+  --wb-grid-line: rgba(148, 163, 184, 0.08);
+  --wb-grid-major: rgba(148, 163, 184, 0.18);
+  --wb-checker-a: #1e2633;
+  --wb-checker-b: #18202c;
+  --wb-scrollbar-track: transparent;
+  --wb-scrollbar-thumb: rgba(148, 163, 184, 0.28);
+  --wb-scrollbar-thumb-hover: rgba(148, 163, 184, 0.48);
+  --wb-color-default: #4b8bf5;
+  color-scheme: dark;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: var(--wb-bg-app);
+    color: var(--wb-text-primary);
+    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  * {
+    box-sizing: border-box;
+    border-color: var(--wb-border-subtle);
+  }
+}
+
+.wb-drag {
+  -webkit-app-region: drag;
+}
+
+.wb-no-drag,
+.wb-drag button,
+.wb-drag input,
+.wb-drag [role="combobox"],
+.wb-drag label {
+  -webkit-app-region: no-drag;
+}
+
+.wb-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--wb-scrollbar-thumb) var(--wb-scrollbar-track);
+}
+
+.wb-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.wb-scroll::-webkit-scrollbar-track {
+  background: var(--wb-scrollbar-track);
+}
+
+.wb-scroll::-webkit-scrollbar-thumb {
+  background-color: var(--wb-scrollbar-thumb);
+  border-radius: 9999px;
+}
+
+.wb-scroll::-webkit-scrollbar-thumb:hover {
+  background-color: var(--wb-scrollbar-thumb-hover);
+}
+
+.wb-canvas-checker {
+  background-color: var(--wb-checker-a);
+  background-image:
+    linear-gradient(45deg, var(--wb-checker-b) 25%, transparent 25%),
+    linear-gradient(-45deg, var(--wb-checker-b) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, var(--wb-checker-b) 75%),
+    linear-gradient(-45deg, transparent 75%, var(--wb-checker-b) 75%);
+  background-size: 20px 20px;
+  background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+}
+
+.wb-viewport-grid {
+  background-image:
+    linear-gradient(to right, var(--wb-grid-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--wb-grid-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--wb-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--wb-grid-line) 1px, transparent 1px);
+  background-size: 100px 100px, 100px 100px, 20px 20px, 20px 20px;
+}
+
+.wb-color-ring {
+  background: var(--wb-wheel-gradient);
+}
+
+.wb-texture-grass {
+  background-color: var(--wb-swatch-grass);
+  background-image: radial-gradient(circle at 25% 30%, rgba(255, 255, 255, 0.14) 0 2px, transparent 2px),
+    radial-gradient(circle at 70% 65%, rgba(0, 0, 0, 0.16) 0 2px, transparent 2px);
+  background-size: 12px 12px;
+}
+
+.wb-texture-sand {
+  background-color: var(--wb-swatch-sand);
+  background-image: radial-gradient(circle at 30% 40%, rgba(255, 255, 255, 0.2) 0 1.5px, transparent 1.5px),
+    radial-gradient(circle at 75% 70%, rgba(0, 0, 0, 0.12) 0 1.5px, transparent 1.5px);
+  background-size: 10px 10px;
+}
+
+.wb-texture-brick {
+  background-color: var(--wb-swatch-brick);
+  background-image:
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.18) 1px, transparent 1px),
+    linear-gradient(to right, rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 16px 8px;
+}
+
+.wb-texture-rock {
+  background-color: var(--wb-swatch-rock);
+  background-image:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 25%, transparent 25%),
+    linear-gradient(315deg, rgba(0, 0, 0, 0.16) 25%, transparent 25%);
+  background-size: 14px 14px;
+}

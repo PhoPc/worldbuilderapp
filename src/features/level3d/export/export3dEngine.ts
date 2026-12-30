@@ -1,0 +1,224 @@
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { createCustomObjectInstance } from '../customAssets/customAssetRegistry';
+import {
+  applyWorldSpaceUVs,
+  clampScale3d,
+  createPrimitiveGeometry,
+  hasActiveMorph,
+} from '../primitives/primitiveGeometry';
+import { applyMeshMorph } from '../primitives/meshMorphEngine';
+import {
+  createTerrainGeometry,
+  DEFAULT_TERRAIN_RESOLUTION,
+} from '../primitives/terrainMorphEngine';
+import { buildText3dTexture } from '../scene/text3dCanvas';
+import { get3dTexture } from '../textures/texture3dRegistry';
+import type {
+  CustomAsset3d,
+  EnvironmentLightingState,
+  SceneLight3d,
+  SceneObject3d,
+  SceneText3d,
+} from '../types';
+
+const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
+
+function buildCleanExportScene(
+  objects: readonly SceneObject3d[],
+  texts: readonly SceneText3d[] = [],
+): {
+  scene: THREE.Scene;
+  tempGeometries: THREE.BufferGeometry[];
+  tempMaterials: THREE.Material[];
+  tempTextures: THREE.Texture[];
+} {
+  const scene = new THREE.Scene();
+  scene.name = 'WorldBuilderLevel3D';
+  const tempGeometries: THREE.BufferGeometry[] = [];
+  const tempMaterials: THREE.Material[] = [];
+  const tempTextures: THREE.Texture[] = [];
+
+  for (const obj of objects) {
+    const sx = clampScale3d(obj.scale.x);
+    const sy = clampScale3d(obj.scale.y);
+    const sz = clampScale3d(obj.scale.z);
+    const rx = THREE.MathUtils.degToRad(obj.rotation.x);
+    const ry = THREE.MathUtils.degToRad(obj.rotation.y);
+    const rz = THREE.MathUtils.degToRad(obj.rotation.z);
+
+    if (obj.kind === 'custom') {
+      const instance = createCustomObjectInstance(obj.customAssetId);
+      if (!instance) continue;
+      instance.name = obj.name;
+      instance.position.set(obj.position.x, obj.position.y, obj.position.z);
+      instance.rotation.set(rx, ry, rz);
+      instance.scale.set(sx, sy, sz);
+      instance.userData = { id: obj.id, minimapTag: obj.minimapTag, kind: 'custom' };
+
+      const hasTextureOverride = obj.textureId !== null;
+      const hasTintOverride = obj.colorTint.toLowerCase() !== '#ffffff';
+      const overrideTex = hasTextureOverride ? get3dTexture(obj.textureId) : null;
+      if (hasTextureOverride || hasTintOverride) {
+        instance.traverse((child) => {
+          if (child instanceof THREE.Mesh && child.material instanceof THREE.MeshStandardMaterial) {
+            const cloned = child.material.clone();
+            if (overrideTex) cloned.map = overrideTex;
+            if (hasTintOverride) cloned.color.set(obj.colorTint);
+            child.material = cloned;
+            tempMaterials.push(cloned);
+          }
+        });
+      }
+      scene.add(instance);
+      continue;
+    }
+
+    let geometry: THREE.BufferGeometry;
+    if (obj.kind === 'terrain') {
+      geometry = createTerrainGeometry(
+        obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION,
+        obj.terrainHeights,
+      );
+    } else {
+      geometry = createPrimitiveGeometry(obj.kind, obj.morph);
+      if (hasActiveMorph(obj.morph)) applyMeshMorph(geometry, obj.morph);
+    }
+    applyWorldSpaceUVs(geometry, obj.kind, obj.scale, obj.uvTileScale);
+    tempGeometries.push(geometry);
+
+    const tex = get3dTexture(obj.textureId);
+    const isDefaultTint = obj.colorTint.toLowerCase() === '#ffffff';
+    const isFlat = obj.kind === 'floor' || obj.kind === 'terrain';
+    const material = new THREE.MeshStandardMaterial({
+      map: tex,
+      color: tex ? obj.colorTint : isDefaultTint ? DEFAULT_GREYBOX_COLOR : obj.colorTint,
+      roughness: obj.kind === 'terrain' ? 0.92 : 0.84,
+      metalness: 0.05,
+      side: isFlat ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    tempMaterials.push(material);
+
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.name = obj.name;
+    mesh.position.set(obj.position.x, obj.position.y, obj.position.z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.scale.set(sx, sy, sz);
+    mesh.userData = { id: obj.id, minimapTag: obj.minimapTag, kind: obj.kind };
+    scene.add(mesh);
+  }
+
+  for (const item of texts) {
+    const built = buildText3dTexture(item);
+    const geo = new THREE.PlaneGeometry(built.widthMeters, built.heightMeters);
+    const mat = new THREE.MeshBasicMaterial({
+      map: built.texture,
+      transparent: true,
+      side: THREE.DoubleSide,
+      alphaTest: 0.04,
+    });
+    const textMesh = new THREE.Mesh(geo, mat);
+    textMesh.name = item.name;
+    textMesh.position.set(item.position.x, item.position.y, item.position.z);
+    textMesh.rotation.set(
+      THREE.MathUtils.degToRad(item.rotation.x),
+      THREE.MathUtils.degToRad(item.rotation.y),
+      THREE.MathUtils.degToRad(item.rotation.z),
+    );
+    textMesh.scale.set(
+      clampScale3d(item.scale.x),
+      clampScale3d(item.scale.y),
+      clampScale3d(item.scale.z),
+    );
+    textMesh.userData = { id: item.id, kind: 'text3d', text: item.text };
+    tempTextures.push(built.texture);
+    tempGeometries.push(geo);
+    tempMaterials.push(mat);
+    scene.add(textMesh);
+  }
+
+  return { scene, tempGeometries, tempMaterials, tempTextures };
+}
+
+export async function exportSceneToGlb(
+  objects: readonly SceneObject3d[],
+  texts: readonly SceneText3d[] = [],
+): Promise<Blob> {
+  const { scene, tempGeometries, tempMaterials, tempTextures } = buildCleanExportScene(objects, texts);
+  const exporter = new GLTFExporter();
+
+  try {
+    const result = await exporter.parseAsync(scene, { binary: true });
+    if (result instanceof ArrayBuffer) {
+      return new Blob([result], { type: 'model/gltf-binary' });
+    }
+    return new Blob([JSON.stringify(result, null, 2)], { type: 'model/gltf+json' });
+  } finally {
+    for (const tex of tempTextures) tex.dispose();
+    for (const mat of tempMaterials) mat.dispose();
+    for (const geo of tempGeometries) geo.dispose();
+  }
+}
+
+export function buildSceneLayoutJson(
+  projectName: string,
+  objects: readonly SceneObject3d[],
+  customAssets: readonly CustomAsset3d[],
+  lights: readonly SceneLight3d[] = [],
+  environment?: EnvironmentLightingState,
+  texts: readonly SceneText3d[] = [],
+): string {
+  const payload = {
+    schemaVersion: 1,
+    projectType: 'level3d' as const,
+    projectName,
+    coordinateSystem: 'Y-up',
+    units: 'meters',
+    exportedAt: new Date().toISOString(),
+    environment: environment ?? null,
+    lights,
+    texts,
+    customAssets: customAssets.map((asset) => ({
+      id: asset.id,
+      name: asset.name,
+      format: asset.format,
+      baseSize: asset.baseSize,
+    })),
+    objects: objects.map((obj) => ({
+      id: obj.id,
+      name: obj.name,
+      kind: obj.kind,
+      customAssetId: obj.customAssetId ?? null,
+      position: obj.position,
+      scale: obj.scale,
+      rotationDeg: obj.rotation,
+      textureId: obj.textureId,
+      colorTint: obj.colorTint,
+      uvTileScale: obj.uvTileScale,
+      minimapTag: obj.minimapTag,
+      morph: obj.morph ?? null,
+      terrainResolution: obj.terrainResolution ?? null,
+    })),
+  };
+  return JSON.stringify(payload, null, 2);
+}
+
+export function triggerFileDownload(blob: Blob, fileName: string): void {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function sanitizeExportBaseName(raw: string, fallback: string): string {
+  const clean = raw
+    .trim()
+    .toLowerCase()
+    .replace(/\s+/g, '-')
+    .replace(/[^a-z0-9-_]/g, '');
+  return clean || fallback;
+}

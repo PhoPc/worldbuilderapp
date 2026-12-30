@@ -1,0 +1,127 @@
+import { useEffect } from 'react';
+import { eventMatchesBinding } from '../../shared/storage/keybindingsStorage';
+import { useAppStore } from '../../shared/store/useAppStore';
+import { Export3dSceneModal } from './export/Export3dSceneModal';
+import { ExportMinimapModal } from './minimap/ExportMinimapModal';
+import { Level3dLeftTools } from './panels/Level3dLeftTools';
+import { Level3dRightPanel } from './panels/Level3dRightPanel';
+import { Level3dTopBar, type Level3dTopBarProps } from './panels/Level3dTopBar';
+import { Level3dViewport } from './scene/Level3dViewport';
+import { useLevel3dStore } from './store/useLevel3dStore';
+
+function isEditableElement(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  const tag = target.tagName;
+  return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
+}
+
+export function Level3dEditorShell(props: Level3dTopBarProps) {
+  const leftPanelOpen = useAppStore((state) => state.leftPanelOpen);
+  const rightPanelOpen = useAppStore((state) => state.rightPanelOpen);
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const appState = useAppStore.getState();
+      if (
+        appState.isCapturingKeybinding ||
+        appState.isSettingsModalOpen ||
+        appState.isAboutModalOpen ||
+        isEditableElement(event.target)
+      ) {
+        return;
+      }
+
+      const kb = appState.keybindings;
+      const store = useLevel3dStore.getState();
+      if (store.isExport3dModalOpen || store.isExportMinimapModalOpen) return;
+
+      if (eventMatchesBinding(event, kb.saveAs)) {
+        event.preventDefault();
+        props.onSaveAs();
+        return;
+      }
+      if (eventMatchesBinding(event, kb.save)) {
+        event.preventDefault();
+        props.onSave();
+        return;
+      }
+      if (eventMatchesBinding(event, kb.toggleLeftPanel)) {
+        event.preventDefault();
+        appState.toggleLeftPanel();
+        return;
+      }
+      if (eventMatchesBinding(event, kb.toggleRightPanel)) {
+        event.preventDefault();
+        appState.toggleRightPanel();
+        return;
+      }
+      if (eventMatchesBinding(event, kb.toggleAllPanels)) {
+        event.preventDefault();
+        appState.toggleAllPanels();
+        return;
+      }
+
+      // In Free / Walk mode, WASD + Q/E control the camera instead of gizmos
+      const inNavMode = store.cameraMode === 'free' || store.cameraMode === 'walk';
+
+      if (eventMatchesBinding(event, kb.undo)) {
+        event.preventDefault();
+        store.undo();
+        return;
+      }
+      if (
+        eventMatchesBinding(event, kb.redo) ||
+        ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'z')
+      ) {
+        event.preventDefault();
+        store.redo();
+        return;
+      }
+      if (inNavMode) return;
+
+      if (eventMatchesBinding(event, kb.level3dDuplicate)) {
+        event.preventDefault();
+        store.duplicateSelected();
+        return;
+      }
+      if (eventMatchesBinding(event, kb.level3dSelect)) {
+        store.setActiveTool('select');
+      } else if (eventMatchesBinding(event, kb.level3dMove)) {
+        store.setActiveTool('move');
+      } else if (eventMatchesBinding(event, kb.level3dRotate)) {
+        store.setActiveTool('rotate');
+      } else if (eventMatchesBinding(event, kb.level3dScale)) {
+        store.setActiveTool('scale');
+      } else if (eventMatchesBinding(event, kb.level3dMorph)) {
+        store.setActiveTool('morph');
+      } else if (eventMatchesBinding(event, kb.level3dFocus)) {
+        event.preventDefault();
+        store.focusSelected();
+      } else if (
+        eventMatchesBinding(event, kb.level3dDelete) ||
+        event.key === 'Backspace'
+      ) {
+        if (store.selectedObjectId || store.selectedLightId || store.selectedTextId) {
+          event.preventDefault();
+          store.deleteSelected();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [props.onSave, props.onSaveAs]);
+
+  return (
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-app text-foreground select-none">
+      <Level3dTopBar {...props} />
+      <div className="flex min-h-0 flex-1 overflow-hidden">
+        {leftPanelOpen && <Level3dLeftTools />}
+        <Level3dViewport />
+        {rightPanelOpen && <Level3dRightPanel />}
+      </div>
+      <Export3dSceneModal />
+      <ExportMinimapModal />
+    </div>
+  );
+}
