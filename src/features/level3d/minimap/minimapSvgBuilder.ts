@@ -249,11 +249,13 @@ export function buildMinimapSvg(
     );
   }
   lines.push('</g>');
-  const visibleTexts = texts.filter(
-    (item) =>
-      item.showOnMinimap !== false &&
-      (!settings.sliceEnabled || (item.position.y >= settings.minY && item.position.y <= settings.maxY)),
-  );
+  const visibleTexts = settings.show3dLabels
+    ? texts.filter(
+        (item) =>
+          item.showOnMinimap !== false &&
+          (!settings.sliceEnabled || (item.position.y >= settings.minY && item.position.y <= settings.maxY)),
+      )
+    : [];
   if (visibleTexts.length > 0) {
     lines.push('<g id="scene-texts">');
     for (const item of visibleTexts) {

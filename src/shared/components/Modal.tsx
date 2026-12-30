@@ -45,7 +45,7 @@ export function Modal({
       aria-label={title}
     >
       <div
-        className={`flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-xl border border-border-strong bg-panel text-foreground shadow-2xl`}
+        className={`flex max-h-[90vh] w-full ${maxWidthClass} flex-col overflow-hidden rounded-[6px] border border-border-strong bg-panel text-foreground`}
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border bg-surface px-4 py-3">
           <h2 className="text-sm font-semibold tracking-tight">{title}</h2>
@@ -53,7 +53,7 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={t('common.close')}
-            className="flex h-7 w-7 items-center justify-center rounded-md text-muted transition-colors hover:bg-hover hover:text-foreground"
+            className="flex h-7 w-7 items-center justify-center rounded-[4px] text-muted transition-colors hover:bg-hover hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>

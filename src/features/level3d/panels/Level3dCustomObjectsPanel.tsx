@@ -47,7 +47,7 @@ export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel
   return (
     <section className="space-y-2 border-t border-border pt-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.customObjects')}
         </h3>
         {customAssets.length > 0 && (
@@ -65,7 +65,7 @@ export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel
       />
 
       {customAssets.length === 0 ? (
-        <div className="flex min-h-[86px] flex-col items-center justify-center gap-1.5 rounded-lg border border-dashed border-border-strong bg-surface p-3 text-center">
+        <div className="flex min-h-[86px] flex-col items-center justify-center gap-1.5 rounded-[5px] border border-dashed border-border-strong bg-surface p-3 text-center">
           <Box className="h-5 w-5 text-subtle" />
           <p className="text-[10px] leading-snug text-subtle">
             {t('level3d.customObjectsEmpty')}
@@ -84,7 +84,7 @@ export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel
               }}
               onClick={() => addCustomObjectInstance(asset.id)}
               title={`${asset.name} (.${asset.format}) — ${t('level3d.dragCustomObjectHint')}`}
-              className="flex flex-col items-center gap-1 rounded-md border border-border bg-surface p-1.5 text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-foreground"
+              className="flex flex-col items-center gap-1 rounded-[4px] border border-border bg-surface p-1.5 text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-foreground"
             >
               <span className="wb-canvas-checker flex h-12 w-full items-center justify-center rounded border border-border/60">
                 {asset.previewUrl ? (
@@ -113,7 +113,7 @@ export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel
         type="button"
         disabled={isLoading}
         onClick={() => fileInputRef.current?.click()}
-        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-accent hover:bg-accent-soft disabled:opacity-60"
+        className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-accent hover:bg-accent-soft disabled:opacity-60"
       >
         {isLoading ? (
           <Loader2 className="h-3.5 w-3.5 animate-spin text-accent" />

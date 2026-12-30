@@ -58,59 +58,59 @@ export function Level3dTopBar({
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={onSave} title={`${t('common.save')} (Ctrl+S)`} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-hover">
+      <button type="button" onClick={onSave} title={`${t('common.save')} (Ctrl+S)`} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] px-2 text-xs font-medium text-foreground hover:bg-hover">
         <Save className="h-3.5 w-3.5 text-muted" />
         <span>{t('common.save')}</span>
         {isDirty && <span className="h-1.5 w-1.5 rounded-full bg-accent" />}
       </button>
 
-      <button type="button" onClick={onOpen3dProject} title={t('common.open')} aria-label={t('common.open')} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md px-2 text-xs font-medium text-foreground hover:bg-hover">
+      <button type="button" onClick={onOpen3dProject} title={t('common.open')} aria-label={t('common.open')} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] px-2 text-xs font-medium text-foreground hover:bg-hover">
         <FolderOpen className="h-3.5 w-3.5 text-muted" />
         <span className="hidden xl:inline">{t('common.open')}</span>
       </button>
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" disabled={!canUndo} onClick={undo} title={`${t('common.undo')} (Ctrl+Z)`} aria-label={t('common.undo')} className="flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent">
+      <button type="button" disabled={!canUndo} onClick={undo} title={`${t('common.undo')} (Ctrl+Z)`} aria-label={t('common.undo')} className="flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent">
         <Undo2 className="h-3.5 w-3.5 text-muted" />
         <span className="hidden 2xl:inline">{t('common.undo')}</span>
       </button>
 
-      <button type="button" disabled={!canRedo} onClick={redo} title={`${t('common.redo')} (Ctrl+Y)`} aria-label={t('common.redo')} className="flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent">
+      <button type="button" disabled={!canRedo} onClick={redo} title={`${t('common.redo')} (Ctrl+Y)`} aria-label={t('common.redo')} className="flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-40 disabled:hover:bg-transparent">
         <Redo2 className="h-3.5 w-3.5 text-muted" />
         <span className="hidden 2xl:inline">{t('common.redo')}</span>
       </button>
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={toggleSnap} role="switch" aria-checked={snapEnabled} className={`flex h-7 shrink-0 items-center gap-1.5 rounded-md border px-2 text-xs font-medium ${snapEnabled ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong bg-surface text-muted hover:bg-hover'}`}>
+      <button type="button" onClick={toggleSnap} role="switch" aria-checked={snapEnabled} className={`flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border px-2 text-xs font-medium ${snapEnabled ? 'border-accent bg-accent-soft text-foreground' : 'border-border-strong bg-surface text-muted hover:bg-hover'}`}>
         <Magnet className={`h-3.5 w-3.5 ${snapEnabled ? 'text-accent' : 'text-muted'}`} />
         <span>{t('level3d.snap')}</span>
-        <span className={`relative inline-flex h-4 w-7 items-center rounded-full ${snapEnabled ? 'bg-accent' : 'bg-border-strong'}`}>
-          <span className={`h-3 w-3 rounded-full bg-surface shadow ${snapEnabled ? 'translate-x-3.5' : 'translate-x-0.5'}`} />
+        <span className={`relative inline-flex h-4 w-7 items-center rounded-[3px] border ${snapEnabled ? 'border-accent bg-accent' : 'border-border-strong bg-input'}`}>
+          <span className={`h-2.5 w-2.5 rounded-[2px] transition-transform ${snapEnabled ? 'translate-x-3.5 bg-accent-foreground' : 'translate-x-0.5 bg-muted'}`} />
         </span>
       </button>
 
       <label className="flex shrink-0 items-center gap-1.5 pl-1 text-xs" title={t('level3d.stepScale')}>
         <span className="hidden text-muted xl:inline">{t('level3d.stepScale')}</span>
-        <input type="number" min={0.05} max={100} step={0.1} value={stepScale} onChange={(event) => setStepScale(Number(event.target.value))} aria-label={t('level3d.stepScale')} className="h-7 w-14 rounded border border-border-strong bg-surface px-1.5 text-center font-mono text-[11px] text-foreground outline-none focus:border-accent" />
-        <span className="text-[11px] text-muted">{t('common.meters')}</span>
+        <input type="number" min={0.05} max={100} step={0.1} value={stepScale} onChange={(event) => setStepScale(Number(event.target.value))} aria-label={t('level3d.stepScale')} className="h-7 w-16 rounded-[4px] border border-border-strong bg-input px-2 text-center font-mono text-[11px] text-foreground outline-none focus:border-accent" />
+        <span className="font-mono text-[11px] text-muted">{t('common.meters')}</span>
       </label>
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={openExportMinimapModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground hover:border-accent hover:bg-accent-soft">
+      <button type="button" onClick={openExportMinimapModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground hover:border-accent hover:bg-accent-soft">
         <MapIcon className="h-3.5 w-3.5 text-accent" />
         <span>{t('level3d.exportMinimap')}</span>
       </button>
 
-      <button type="button" onClick={openExport3dModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-foreground hover:bg-accent-hover">
+      <button type="button" onClick={openExport3dModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] bg-accent px-2.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
         <Box className="h-3.5 w-3.5" />
         <span>{t('level3d.export3dScene')}</span>
       </button>
 
       <div className="ml-auto flex min-w-0 items-center gap-1 pl-2">
-        <span className="truncate rounded border border-border bg-surface px-2 py-0.5 text-[11px] font-medium text-muted">
+        <span className="truncate rounded-[4px] border border-border bg-input px-2 py-0.5 text-[11px] font-medium text-muted">
           {projectName}
         </span>
         <button
@@ -118,7 +118,7 @@ export function Level3dTopBar({
           onClick={toggleLeftPanel}
           title={t('common.toggleLeftPanel')}
           aria-label={t('common.toggleLeftPanel')}
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${leftPanelOpen ? 'border-border bg-surface text-foreground' : 'border-accent bg-accent-soft text-accent'} hover:bg-hover`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border ${leftPanelOpen ? 'border-border bg-surface text-foreground' : 'border-accent bg-accent-soft text-accent'} hover:bg-hover`}
         >
           {leftPanelOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
         </button>
@@ -127,7 +127,7 @@ export function Level3dTopBar({
           onClick={toggleRightPanel}
           title={t('common.toggleRightPanel')}
           aria-label={t('common.toggleRightPanel')}
-          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md border ${rightPanelOpen ? 'border-border bg-surface text-foreground' : 'border-accent bg-accent-soft text-accent'} hover:bg-hover`}
+          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] border ${rightPanelOpen ? 'border-border bg-surface text-foreground' : 'border-accent bg-accent-soft text-accent'} hover:bg-hover`}
         >
           {rightPanelOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
         </button>

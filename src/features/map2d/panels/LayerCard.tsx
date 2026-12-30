@@ -67,7 +67,7 @@ export const LayerCard = memo(function LayerCard({
       }}
       data-layer-id={layer.id}
       data-active={isActive ? 'true' : 'false'}
-      className={`cursor-pointer rounded-md border p-1.5 ${
+      className={`cursor-pointer rounded-[4px] border p-1.5 ${
         isActive
           ? 'border-accent bg-accent-soft'
           : 'border-border bg-surface hover:border-border-strong'

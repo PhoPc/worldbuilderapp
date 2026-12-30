@@ -75,7 +75,7 @@ export function Map2dWriteSection() {
         <button
           type="button"
           onClick={() => setActiveTool('write')}
-          className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+          className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[4px] border px-2.5 text-xs font-semibold transition-colors ${
             activeTool === 'write'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-border bg-surface text-foreground hover:bg-hover'
@@ -91,7 +91,7 @@ export function Map2dWriteSection() {
             onClick={deleteSelectedNodes}
             title={t('map2d.selectedTextDeleteHint')}
             aria-label={t('map2d.selectedTextDeleteHint')}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>

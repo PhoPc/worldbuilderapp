@@ -19,7 +19,7 @@ export function Map2dFillSection() {
 
   return (
     <section className="space-y-2 border-t border-border pt-2.5">
-      <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+      <h3 className="wb-section-title">
         {t('map2d.fillTools')}
       </h3>
 
@@ -27,7 +27,7 @@ export function Map2dFillSection() {
         <button
           type="button"
           onClick={() => setActiveTool('lassoFill')}
-          className={`flex h-8 items-center justify-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${
+          className={`flex h-8 items-center justify-center gap-1 rounded-[4px] border px-1.5 text-[11px] font-medium transition-colors ${
             activeTool === 'lassoFill'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-border bg-surface text-muted hover:border-border-strong hover:bg-hover hover:text-foreground'
@@ -40,7 +40,7 @@ export function Map2dFillSection() {
         <button
           type="button"
           onClick={() => setActiveTool('bucketFill')}
-          className={`flex h-8 items-center justify-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors ${
+          className={`flex h-8 items-center justify-center gap-1 rounded-[4px] border px-1.5 text-[11px] font-medium transition-colors ${
             activeTool === 'bucketFill'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-border bg-surface text-muted hover:border-border-strong hover:bg-hover hover:text-foreground'
@@ -52,7 +52,7 @@ export function Map2dFillSection() {
       </div>
 
       {isFillActive && (
-        <div className="space-y-2 rounded-md border border-border bg-surface p-2">
+        <div className="space-y-2 rounded-[4px] border border-border bg-surface p-2">
           <div className="grid grid-cols-2 gap-1">
             <button
               type="button"

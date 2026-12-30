@@ -49,10 +49,10 @@ export function Level3dInspectorPanel() {
   if (!selectedObject) {
     return (
       <section className="space-y-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.inspector')}
         </h3>
-        <div className="rounded-md border border-dashed border-border-strong bg-surface p-3 text-center text-[11px] leading-relaxed text-subtle">
+        <div className="rounded-[5px] border border-dashed border-border-strong bg-surface p-3 text-center text-[11px] leading-relaxed text-subtle">
           {t('level3d.noSelectionHint')}
         </div>
       </section>
@@ -66,10 +66,10 @@ export function Level3dInspectorPanel() {
   return (
     <section className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.inspector')}
         </h3>
-        <span className="truncate rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+        <span className="truncate rounded-[3px] border border-border bg-input px-1.5 py-0.5 text-[10px] font-medium text-foreground">
           {selectedObject.name}
         </span>
       </div>
@@ -110,7 +110,7 @@ export function Level3dInspectorPanel() {
           {t('level3d.selectedObjectTexture')}
         </span>
 
-        <div className="flex items-center gap-2 rounded-md border border-border bg-surface p-2">
+        <div className="flex items-center gap-2 rounded-[4px] border border-border bg-surface p-2">
           {assignedTexture ? (
             <img
               src={assignedTexture.previewUrl}
@@ -150,7 +150,7 @@ export function Level3dInspectorPanel() {
         <div className="grid grid-cols-2 gap-1.5">
           <div className="space-y-1">
             <span className="block text-[10px] text-muted">{t('level3d.colorTint')}</span>
-            <div className="flex h-7 items-center gap-1 rounded border border-border-strong bg-surface px-1">
+            <div className="flex h-7 items-center gap-1 rounded-[4px] border border-border-strong bg-input px-1">
               <input
                 type="color"
                 value={selectedObject.colorTint}

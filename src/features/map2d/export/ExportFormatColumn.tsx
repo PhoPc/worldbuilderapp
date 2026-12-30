@@ -31,14 +31,14 @@ export function ExportFormatColumn({ settings, onUpdate }: ExportFormatColumnPro
   return (
     <div className="flex flex-col gap-3">
       <div className={`space-y-1.5 ${settings.lockRatio ? 'opacity-55' : ''}`}>
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.fitMode')}
         </h3>
         <div className="space-y-1">
           {fitModes.map((mode) => (
             <label
               key={mode.id}
-              className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-[11px] transition-colors ${
+              className={`flex items-center gap-2 rounded-[4px] border px-2 py-1.5 text-[11px] transition-colors ${
                 settings.lockRatio
                   ? 'cursor-not-allowed border-border bg-panel text-subtle'
                   : settings.fitMode === mode.id
@@ -61,14 +61,14 @@ export function ExportFormatColumn({ settings, onUpdate }: ExportFormatColumnPro
       </div>
 
       <div className="space-y-1.5 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.resampling')}
         </h3>
         <div className="space-y-1">
           {resamplings.map((item) => (
             <label
               key={item.id}
-              className={`flex cursor-pointer items-center gap-2 rounded-md border px-2 py-1.5 text-[11px] transition-colors ${
+              className={`flex cursor-pointer items-center gap-2 rounded-[4px] border px-2 py-1.5 text-[11px] transition-colors ${
                 settings.resampling === item.id
                   ? 'border-accent bg-accent-soft text-foreground'
                   : 'border-border bg-surface text-foreground hover:bg-hover'
@@ -104,7 +104,7 @@ export function ExportFormatColumn({ settings, onUpdate }: ExportFormatColumnPro
         </label>
 
         <div className="block space-y-1">
-          <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <span className="wb-section-title">
             {t('export2d.imageFormat')}
           </span>
           <SelectField

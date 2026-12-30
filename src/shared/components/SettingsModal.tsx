@@ -50,7 +50,7 @@ export function SettingsModal() {
             <button
               type="button"
               onClick={() => setTab('general')}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap ${
+              className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] border px-2.5 text-xs font-medium whitespace-nowrap ${
                 tab === 'general'
                   ? 'border-accent bg-accent-soft text-foreground'
                   : 'border-border bg-surface text-muted hover:bg-hover'
@@ -62,7 +62,7 @@ export function SettingsModal() {
             <button
               type="button"
               onClick={() => setTab('keybindings')}
-              className={`inline-flex h-7 items-center gap-1.5 rounded-md border px-2.5 text-xs font-medium whitespace-nowrap ${
+              className={`inline-flex h-7 items-center gap-1.5 rounded-[4px] border px-2.5 text-xs font-medium whitespace-nowrap ${
                 tab === 'keybindings'
                   ? 'border-accent bg-accent-soft text-foreground'
                   : 'border-border bg-surface text-muted hover:bg-hover'
@@ -79,7 +79,7 @@ export function SettingsModal() {
               close();
               openAboutModal();
             }}
-            className="inline-flex h-7 items-center gap-1 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] font-medium whitespace-nowrap text-foreground hover:bg-hover"
+            className="inline-flex h-7 items-center gap-1 rounded-[4px] border border-border-strong bg-surface px-2.5 text-[11px] font-medium whitespace-nowrap text-foreground hover:bg-hover"
           >
             <Info className="h-3.5 w-3.5 text-accent" />
             <span>{t('about.title')}</span>
@@ -89,7 +89,7 @@ export function SettingsModal() {
         {tab === 'general' ? (
           <div className="space-y-4">
             <section className="space-y-2.5">
-              <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+              <h3 className="wb-section-title">
                 {t('settings.appearance')}
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -123,7 +123,7 @@ export function SettingsModal() {
             </section>
 
             <section className="space-y-2.5 border-t border-border pt-3">
-              <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+              <h3 className="wb-section-title">
                 {t('settings.folders')}
               </h3>
               <div className="space-y-2">
@@ -134,13 +134,13 @@ export function SettingsModal() {
                       type="text"
                       value={preferences.default2dFolder}
                       onChange={(event) => setDefault2dFolder(event.target.value)}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+                      className="h-8 min-w-0 flex-1 rounded-[4px] border border-border-strong bg-input px-2.5 text-xs text-foreground outline-none focus:border-accent"
                     />
                     <button
                       type="button"
                       onClick={() => void handleBrowseFolder('map2d')}
                       aria-label={t('hub.choose2dFolder')}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-muted hover:bg-hover hover:text-foreground"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface text-muted hover:bg-hover hover:text-foreground"
                     >
                       <FolderOpen className="h-4 w-4" />
                     </button>
@@ -153,13 +153,13 @@ export function SettingsModal() {
                       type="text"
                       value={preferences.default3dFolder}
                       onChange={(event) => setDefault3dFolder(event.target.value)}
-                      className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+                      className="h-8 min-w-0 flex-1 rounded-[4px] border border-border-strong bg-input px-2.5 text-xs text-foreground outline-none focus:border-accent"
                     />
                     <button
                       type="button"
                       onClick={() => void handleBrowseFolder('level3d')}
                       aria-label={t('hub.choose3dFolder')}
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-muted hover:bg-hover hover:text-foreground"
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface text-muted hover:bg-hover hover:text-foreground"
                     >
                       <FolderOpen className="h-4 w-4" />
                     </button>
@@ -169,7 +169,7 @@ export function SettingsModal() {
             </section>
 
             <section className="space-y-2.5 border-t border-border pt-3">
-              <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+              <h3 className="wb-section-title">
                 {t('settings.editor')}
               </h3>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -195,7 +195,7 @@ export function SettingsModal() {
                     step={10}
                     value={preferences.undoLimit}
                     onChange={(event) => setUndoLimit(Number(event.target.value) || 50)}
-                    className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+                    className="h-8 w-full rounded-[4px] border border-border-strong bg-input px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
                   />
                 </label>
               </div>
@@ -209,7 +209,7 @@ export function SettingsModal() {
           <button
             type="button"
             onClick={close}
-            className="inline-flex h-8 items-center justify-center rounded-md bg-accent px-4 text-xs font-medium text-accent-foreground hover:bg-accent-hover"
+            className="inline-flex h-8 items-center justify-center rounded-[4px] bg-accent px-4 text-xs font-medium text-accent-foreground hover:bg-accent-hover"
           >
             {t('common.close')}
           </button>

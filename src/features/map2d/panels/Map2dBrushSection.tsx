@@ -51,7 +51,7 @@ export const Map2dBrushSection = memo(function Map2dBrushSection() {
         <button
           type="button"
           onClick={() => setActiveTool('brush')}
-          className={`flex h-7 flex-1 items-center gap-1.5 rounded-md border px-2 text-xs font-semibold transition-colors ${
+          className={`flex h-7 flex-1 items-center gap-1.5 rounded-[4px] border px-2 text-xs font-semibold transition-colors ${
             activeTool === 'brush'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-transparent text-foreground hover:bg-hover'
@@ -124,7 +124,7 @@ export const Map2dBrushSection = memo(function Map2dBrushSection() {
                       : 'border-border bg-surface hover:border-border-strong hover:bg-hover'
                   }`}
                 >
-                  <span className="flex h-full w-full items-center justify-center rounded bg-slate-100">
+                  <span className="flex h-full w-full items-center justify-center rounded-[3px] border border-border bg-input">
                     <img
                       src={brush.previewUrl}
                       alt={brush.name}
@@ -147,7 +147,7 @@ export const Map2dBrushSection = memo(function Map2dBrushSection() {
             max={100}
             value={brushOpacity}
             onChange={(event) => setBrushOpacity(Number(event.target.value))}
-            className="h-7 w-full rounded border border-border-strong bg-surface px-2 text-[11px] text-foreground outline-none focus:border-accent"
+            className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
           />
         </label>
         <label className="space-y-1">
@@ -160,7 +160,7 @@ export const Map2dBrushSection = memo(function Map2dBrushSection() {
             max={512}
             value={brushSize}
             onChange={(event) => setBrushSize(Number(event.target.value))}
-            className="h-7 w-full rounded border border-border-strong bg-surface px-2 text-[11px] text-foreground outline-none focus:border-accent"
+            className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
           />
         </label>
       </div>

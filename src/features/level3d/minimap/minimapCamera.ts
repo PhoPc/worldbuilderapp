@@ -95,11 +95,13 @@ export function computeSceneBounds3d(
     box.expandByPoint(new THREE.Vector3(obj.position.x + hw, Math.max(clampedMinY, clampedMaxY), obj.position.z + hd));
   }
 
-  for (const item of texts) {
-    if (!item.showOnMinimap) continue;
-    if (settings.sliceEnabled && (item.position.y < settings.minY || item.position.y > settings.maxY)) continue;
-    box.expandByPoint(new THREE.Vector3(item.position.x - 1, item.position.y - 0.5, item.position.z - 1));
-    box.expandByPoint(new THREE.Vector3(item.position.x + 1, item.position.y + 0.5, item.position.z + 1));
+  if (settings.show3dLabels) {
+    for (const item of texts) {
+      if (item.showOnMinimap === false) continue;
+      if (settings.sliceEnabled && (item.position.y < settings.minY || item.position.y > settings.maxY)) continue;
+      box.expandByPoint(new THREE.Vector3(item.position.x - 1, item.position.y - 0.5, item.position.z - 1));
+      box.expandByPoint(new THREE.Vector3(item.position.x + 1, item.position.y + 0.5, item.position.z + 1));
+    }
   }
 
   if (box.isEmpty()) {

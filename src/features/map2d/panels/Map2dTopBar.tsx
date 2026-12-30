@@ -67,7 +67,7 @@ export function Map2dTopBar({
         type="button"
         onClick={onSave}
         title={`${t('common.save')} (Ctrl+S)`}
-        className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-transparent px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover"
+        className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-transparent px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-hover"
       >
         <Save className="h-3.5 w-3.5 text-muted" />
         <span>{t('common.save')}</span>
@@ -76,31 +76,31 @@ export function Map2dTopBar({
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={undo} disabled={!canUndo} title={`${t('common.undo')} (Ctrl+Z)`} aria-label={t('common.undo')} className="flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
+      <button type="button" onClick={undo} disabled={!canUndo} title={`${t('common.undo')} (Ctrl+Z)`} aria-label={t('common.undo')} className="flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
         <Undo2 className="h-3.5 w-3.5 text-muted" />
         <span className="hidden xl:inline">{t('common.undo')}</span>
       </button>
 
-      <button type="button" onClick={redo} disabled={!canRedo} title={`${t('common.redo')} (Ctrl+Y)`} aria-label={t('common.redo')} className="flex h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
+      <button type="button" onClick={redo} disabled={!canRedo} title={`${t('common.redo')} (Ctrl+Y)`} aria-label={t('common.redo')} className="flex h-7 shrink-0 items-center gap-1 rounded-[4px] px-2 text-xs font-medium text-foreground transition-colors hover:bg-hover disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-transparent">
         <Redo2 className="h-3.5 w-3.5 text-muted" />
         <span className="hidden xl:inline">{t('common.redo')}</span>
       </button>
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={zoomIn} title={t('map2d.zoomIn')} aria-label={t('map2d.zoomIn')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-hover">
+      <button type="button" onClick={zoomIn} title={t('map2d.zoomIn')} aria-label={t('map2d.zoomIn')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-foreground hover:bg-hover">
         <ZoomIn className="h-3.5 w-3.5" />
       </button>
-      <button type="button" onClick={fitToViewport} title={`${t('map2d.fitToViewport')} (Ctrl+0)`} aria-label={t('map2d.fitToViewport')} className="h-7 min-w-[48px] shrink-0 rounded-md px-1.5 text-center font-mono text-[11px] font-medium text-muted hover:bg-hover hover:text-foreground">
+      <button type="button" onClick={fitToViewport} title={`${t('map2d.fitToViewport')} (Ctrl+0)`} aria-label={t('map2d.fitToViewport')} className="h-7 min-w-[48px] shrink-0 rounded-[4px] px-1.5 text-center font-mono text-[11px] font-medium text-muted hover:bg-hover hover:text-foreground">
         {Math.round(zoom)}%
       </button>
-      <button type="button" onClick={zoomOut} title={t('map2d.zoomOut')} aria-label={t('map2d.zoomOut')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-foreground hover:bg-hover">
+      <button type="button" onClick={zoomOut} title={t('map2d.zoomOut')} aria-label={t('map2d.zoomOut')} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-foreground hover:bg-hover">
         <ZoomOut className="h-3.5 w-3.5" />
       </button>
 
       <div className="h-5 w-px shrink-0 bg-border" />
 
-      <button type="button" onClick={openExportModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-md bg-accent px-2.5 text-xs font-medium text-accent-foreground hover:bg-accent-hover">
+      <button type="button" onClick={openExportModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] bg-accent px-2.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
         <Download className="h-3.5 w-3.5" />
         <span>{t('common.export')}</span>
       </button>
@@ -110,11 +110,11 @@ export function Map2dTopBar({
       <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden px-1 text-xs">
         <span className="shrink-0 font-semibold text-muted">{t('map2d.mapInformation')}:</span>
         <span className="truncate font-medium text-foreground">{projectName}</span>
-        <span className="shrink-0 rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-muted">
+        <span className="shrink-0 rounded-[3px] border border-border bg-input px-1.5 py-0.5 font-mono text-[11px] text-muted">
           {width} × {height} {t('common.pixels')}
         </span>
         {activeLayerName && (
-          <span className="hidden shrink-0 truncate rounded border border-border bg-surface px-1.5 py-0.5 text-[11px] text-subtle lg:inline">
+          <span className="hidden shrink-0 truncate rounded-[3px] border border-border bg-input px-1.5 py-0.5 text-[11px] text-subtle lg:inline">
             {activeLayerName}
           </span>
         )}
@@ -125,7 +125,7 @@ export function Map2dTopBar({
         onClick={toggleLeftPanel}
         title={t('common.toggleLeftPanel')}
         aria-label={t('common.toggleLeftPanel')}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-muted hover:bg-hover hover:text-foreground"
       >
         {leftPanelOpen ? <PanelLeftClose className="h-3.5 w-3.5" /> : <PanelLeftOpen className="h-3.5 w-3.5" />}
       </button>
@@ -134,7 +134,7 @@ export function Map2dTopBar({
         onClick={toggleRightPanel}
         title={t('common.toggleRightPanel')}
         aria-label={t('common.toggleRightPanel')}
-        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-muted hover:bg-hover hover:text-foreground"
+        className="flex h-7 w-7 shrink-0 items-center justify-center rounded-[4px] text-muted hover:bg-hover hover:text-foreground"
       >
         {rightPanelOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
       </button>

@@ -32,7 +32,7 @@ export function PreferencesQuickPanel() {
 
   return (
     <div className="space-y-3 border-t border-border pt-4">
-      <h2 className="text-sm font-semibold text-foreground">{t('hub.preferences')}</h2>
+      <h2 className="wb-section-title">{t('hub.preferences')}</h2>
 
       <div className="space-y-2.5 text-xs">
         <div className="flex items-center justify-between gap-3">
@@ -69,7 +69,7 @@ export function PreferencesQuickPanel() {
           <span className="block text-muted">{t('hub.defaultFolders')}</span>
           <div className="space-y-2">
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded bg-badge-2d-bg text-[10px] font-semibold text-badge-2d">
+              <span className="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-[3px] bg-badge-2d-bg font-mono text-[10px] font-semibold text-badge-2d">
                 {t('hub.badge2d')}
               </span>
               <input
@@ -79,21 +79,21 @@ export function PreferencesQuickPanel() {
                 placeholder={t('hub.folder2dPlaceholder')}
                 aria-label={t('settings.folder2d')}
                 title={preferences.default2dFolder || t('hub.folder2dPlaceholder')}
-                className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] text-foreground outline-none focus:border-accent"
+                className="h-8 min-w-0 flex-1 rounded-[4px] border border-border-strong bg-input px-2.5 text-[11px] text-foreground outline-none focus:border-accent"
               />
               <button
                 type="button"
                 onClick={() => void handleBrowse('map2d')}
                 aria-label={t('hub.choose2dFolder')}
                 title={t('hub.choose2dFolder')}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-muted transition-colors hover:bg-hover hover:text-foreground"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface text-muted transition-colors hover:bg-hover hover:text-foreground"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
               </button>
             </div>
 
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded bg-badge-3d-bg text-[10px] font-semibold text-badge-3d">
+              <span className="inline-flex h-6 w-7 shrink-0 items-center justify-center rounded-[3px] bg-badge-3d-bg font-mono text-[10px] font-semibold text-badge-3d">
                 {t('hub.badge3d')}
               </span>
               <input
@@ -103,14 +103,14 @@ export function PreferencesQuickPanel() {
                 placeholder={t('hub.folder3dPlaceholder')}
                 aria-label={t('settings.folder3d')}
                 title={preferences.default3dFolder || t('hub.folder3dPlaceholder')}
-                className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2.5 text-[11px] text-foreground outline-none focus:border-accent"
+                className="h-8 min-w-0 flex-1 rounded-[4px] border border-border-strong bg-input px-2.5 text-[11px] text-foreground outline-none focus:border-accent"
               />
               <button
                 type="button"
                 onClick={() => void handleBrowse('level3d')}
                 aria-label={t('hub.choose3dFolder')}
                 title={t('hub.choose3dFolder')}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-muted transition-colors hover:bg-hover hover:text-foreground"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface text-muted transition-colors hover:bg-hover hover:text-foreground"
               >
                 <FolderOpen className="h-3.5 w-3.5" />
               </button>
@@ -121,7 +121,7 @@ export function PreferencesQuickPanel() {
           <button
             type="button"
             onClick={() => openSettingsModal('keybindings')}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-2 text-[11px] font-medium whitespace-nowrap text-foreground hover:border-accent hover:bg-accent-soft"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-2 text-[11px] font-medium whitespace-nowrap text-foreground hover:border-accent hover:bg-accent-soft"
           >
             <Keyboard className="h-3.5 w-3.5 shrink-0 text-accent" />
             <span>{t('settings.tabKeybindings')}</span>
@@ -129,7 +129,7 @@ export function PreferencesQuickPanel() {
           <button
             type="button"
             onClick={openAboutModal}
-            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-border-strong bg-surface px-2 text-[11px] font-medium whitespace-nowrap text-foreground hover:border-accent hover:bg-accent-soft"
+            className="inline-flex h-8 items-center justify-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-2 text-[11px] font-medium whitespace-nowrap text-foreground hover:border-accent hover:bg-accent-soft"
           >
             <Info className="h-3.5 w-3.5 shrink-0 text-accent" />
             <span>{t('about.title')}</span>

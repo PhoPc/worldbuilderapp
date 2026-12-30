@@ -11,7 +11,7 @@ export function AboutModal() {
   return (
     <Modal isOpen={isOpen} title={t('about.title')} onClose={close} maxWidthClass="max-w-md">
       <div className="relative space-y-4 pb-5 text-xs">
-        <div className="flex items-center gap-3 rounded-lg border border-border bg-surface p-3">
+        <div className="flex items-center gap-3 rounded-[5px] border border-border bg-surface p-3">
           <img
             src="./applogo.svg"
             alt={t('app.title')}
@@ -20,7 +20,7 @@ export function AboutModal() {
           <div className="min-w-0">
             <h3 className="text-base font-bold text-foreground">{t('app.title')}</h3>
             <p className="text-[11px] text-muted">{t('app.subtitle')}</p>
-            <span className="mt-1 inline-block rounded bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
+            <span className="mt-1 inline-block rounded-[3px] border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
               v1.0.0
             </span>
           </div>
@@ -51,7 +51,7 @@ export function AboutModal() {
           <button
             type="button"
             onClick={close}
-            className="inline-flex h-8 items-center justify-center rounded-md bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
+            className="inline-flex h-8 items-center justify-center rounded-[4px] bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
           >
             {t('common.close')}
           </button>

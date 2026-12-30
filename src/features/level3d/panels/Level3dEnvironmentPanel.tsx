@@ -36,10 +36,10 @@ export const Level3dEnvironmentPanel = memo(function Level3dEnvironmentPanel() {
   return (
     <section className="space-y-2 border-t border-border pt-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.environment')}
         </h3>
-        <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
+        <span className="rounded-[3px] border border-border bg-input px-1.5 py-0.5 font-mono text-[10px] font-semibold text-foreground">
           {formatTimeOfDay(environment.timeOfDay)}
         </span>
       </div>
@@ -120,13 +120,12 @@ export const Level3dEnvironmentPanel = memo(function Level3dEnvironmentPanel() {
         />
       </label>
 
-      <label className="flex cursor-pointer items-center justify-between rounded-md border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground">
+      <label className="flex cursor-pointer items-center justify-between rounded-[4px] border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground">
         <span>{t('level3d.shadowsEnabled')}</span>
         <input
           type="checkbox"
           checked={environment.shadowsEnabled}
           onChange={(event) => setEnvironment({ shadowsEnabled: event.target.checked }, true)}
-          className="h-3.5 w-3.5 accent-accent"
         />
       </label>
     </section>

@@ -39,21 +39,21 @@ export function UnsavedChangesModal({
           <button
             type="button"
             onClick={onCancel}
-            className="h-8 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover"
+            className="h-8 rounded-[4px] border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover"
           >
             {t('common.cancel')}
           </button>
           <button
             type="button"
             onClick={onDiscard}
-            className="h-8 rounded-md border border-danger/40 bg-danger-soft px-3 text-xs font-medium text-danger hover:bg-danger hover:text-white"
+            className="h-8 rounded-[4px] border border-danger/40 bg-danger-soft px-3 text-xs font-medium text-danger hover:bg-danger hover:text-white"
           >
             {t(isExit ? 'project.exitWithoutSaving' : 'project.discardChanges')}
           </button>
           <button
             type="button"
             onClick={onSaveAndContinue}
-            className="h-8 rounded-md bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
+            className="h-8 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
           >
             {t(isExit ? 'project.saveAndExit' : 'project.saveAndContinue')}
           </button>

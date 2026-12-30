@@ -23,7 +23,7 @@ export function Map2dStampSection() {
         <button
           type="button"
           onClick={() => setActiveTool('stamp')}
-          className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+          className={`flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[4px] border px-2.5 text-xs font-semibold transition-colors ${
             activeTool === 'stamp'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-border bg-surface text-foreground hover:bg-hover'
@@ -39,7 +39,7 @@ export function Map2dStampSection() {
             onClick={deleteSelectedNodes}
             title={t('map2d.selectedNodesDeleteHint')}
             aria-label={t('map2d.selectedNodesDeleteHint')}
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-border-strong bg-surface text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[4px] border border-border-strong bg-surface text-muted transition-colors hover:border-danger hover:bg-danger-soft hover:text-danger"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </button>
@@ -47,7 +47,7 @@ export function Map2dStampSection() {
       </div>
 
       {activeTool === 'stamp' && (
-        <div className="space-y-2 rounded-md border border-border bg-surface p-2">
+        <div className="space-y-2 rounded-[4px] border border-border bg-surface p-2">
           <div className="grid grid-cols-2 gap-1.5">
             <label className="space-y-1">
               <span className="block text-[10px] text-muted">

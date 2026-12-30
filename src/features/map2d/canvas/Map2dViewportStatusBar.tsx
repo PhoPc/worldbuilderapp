@@ -15,7 +15,7 @@ export const Map2dViewportStatusBar = memo(function Map2dViewportStatusBar() {
   const hasAreaSelection = useMap2dStore((state) => state.activeAreaSelection !== null);
 
   return (
-    <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-panel/90 px-2.5 py-1 font-mono text-[11px] text-muted backdrop-blur-sm">
+    <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-[4px] border border-border-strong bg-panel/92 px-2.5 py-1 font-mono text-[11px] text-muted backdrop-blur-md">
       <span>
         {width} × {height} {t('common.pixels')}
       </span>

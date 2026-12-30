@@ -212,11 +212,15 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
     restoredObjects.push(obj);
   }
 
-  const restoredTexts = (manifest.texts ?? []).map((tx) => ({
-    ...tx,
-    showOnMinimap: tx.showOnMinimap ?? true,
-    showOutline: tx.showOutline ?? true,
-  }));
+  const restoredTexts = (manifest.texts ?? []).map((tx) => {
+    // Legacy pre-Phase-A saves stored showOnMinimap: false by default without showOutline
+    const isLegacyText = tx.showOutline === undefined;
+    return {
+      ...tx,
+      showOnMinimap: isLegacyText ? true : (tx.showOnMinimap ?? true),
+      showOutline: tx.showOutline ?? true,
+    };
+  });
 
   useLevel3dStore.getState().hydrateProject({
     projectId: manifest.projectId,

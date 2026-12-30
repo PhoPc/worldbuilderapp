@@ -39,13 +39,13 @@ export function Level3dMorphInspector({ object }: Level3dMorphInspectorProps) {
     return (
       <div className="space-y-2 border-t border-border pt-2">
         <div className="flex items-center justify-between gap-2">
-          <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <span className="wb-section-title">
             {t('level3d.morphTerrain')}
           </span>
           <button
             type="button"
             onClick={() => setActiveTool(activeTool === 'morph' ? 'move' : 'morph')}
-            className={`h-6 rounded border px-2 text-[10px] font-medium ${
+            className={`h-6 rounded-[4px] border px-2 text-[10px] font-medium ${
               activeTool === 'morph'
                 ? 'border-accent bg-accent-soft text-foreground'
                 : 'border-border-strong bg-surface text-muted hover:text-foreground'
@@ -55,17 +55,17 @@ export function Level3dMorphInspector({ object }: Level3dMorphInspectorProps) {
           </button>
         </div>
 
-        <div className="grid grid-cols-2 gap-1 rounded-md border border-border bg-app p-0.5">
+        <div className="grid grid-cols-2 gap-1 rounded-[4px] border border-border bg-input p-0.5">
           <button
             type="button"
             onClick={() => {
               setTerrainToolTab('sculpt');
               if (activeTool !== 'morph') setActiveTool('morph');
             }}
-            className={`h-6 rounded text-[10px] font-semibold ${
+            className={`h-6 rounded-[3px] text-[10px] font-semibold ${
               terrainToolTab === 'sculpt'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted hover:text-foreground'
+                ? 'border border-accent bg-accent-soft text-foreground'
+                : 'border border-transparent text-muted hover:text-foreground'
             }`}
           >
             {t('level3d.terrainTabSculpt')}
@@ -76,10 +76,10 @@ export function Level3dMorphInspector({ object }: Level3dMorphInspectorProps) {
               setTerrainToolTab('paint');
               if (activeTool !== 'morph') setActiveTool('morph');
             }}
-            className={`h-6 rounded text-[10px] font-semibold ${
+            className={`h-6 rounded-[3px] text-[10px] font-semibold ${
               terrainToolTab === 'paint'
-                ? 'bg-accent text-accent-foreground'
-                : 'text-muted hover:text-foreground'
+                ? 'border border-accent bg-accent-soft text-foreground'
+                : 'border border-transparent text-muted hover:text-foreground'
             }`}
           >
             {t('level3d.terrainTabPaint')}
@@ -205,7 +205,7 @@ export function Level3dMorphInspector({ object }: Level3dMorphInspectorProps) {
   return (
     <div className="space-y-2 border-t border-border pt-2">
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <span className="wb-section-title">
           {t('level3d.morphObject')}
         </span>
         <button

@@ -17,7 +17,7 @@ export function ToastContainer() {
       {toasts.map((toast) => (
         <div
           key={toast.id}
-          className="pointer-events-auto flex items-center gap-2.5 rounded-lg border border-border-strong bg-elevated px-3.5 py-2.5 text-xs font-medium text-foreground shadow-lg"
+          className="pointer-events-auto flex items-center gap-2.5 rounded-[5px] border border-border-strong bg-elevated px-3.5 py-2.5 text-xs font-medium text-foreground"
           role="status"
         >
           <Info className="h-4 w-4 shrink-0 text-accent" />

@@ -62,7 +62,7 @@ export function TerrainPaintSection() {
         </button>
       </div>
 
-      <label className="flex h-7 items-center gap-2 rounded border border-border-strong bg-surface px-1.5">
+      <label className="flex h-7 items-center gap-2 rounded-[4px] border border-border-strong bg-input px-1.5">
         <span className="text-[10px] text-muted">{t('level3d.paintCustomColor')}</span>
         <input
           type="color"

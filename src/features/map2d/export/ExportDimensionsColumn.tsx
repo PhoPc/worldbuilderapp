@@ -67,7 +67,7 @@ export function ExportDimensionsColumn({
   return (
     <div className="flex flex-col gap-3">
       <div className="space-y-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.sizeAndRatio')}
         </h3>
         <label className="block space-y-1">
@@ -78,7 +78,7 @@ export function ExportDimensionsColumn({
             max={16384}
             value={settings.width}
             onChange={(event) => handleWidthChange(Number(event.target.value))}
-            className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
+            className="h-8 w-full rounded-[4px] border border-border-strong bg-surface px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
           />
         </label>
         <label className="block space-y-1">
@@ -89,7 +89,7 @@ export function ExportDimensionsColumn({
             max={16384}
             value={settings.height}
             onChange={(event) => handleHeightChange(Number(event.target.value))}
-            className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
+            className="h-8 w-full rounded-[4px] border border-border-strong bg-surface px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
           />
         </label>
         <button
@@ -103,7 +103,7 @@ export function ExportDimensionsColumn({
             }
           }}
           aria-pressed={settings.lockRatio}
-          className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-md border text-xs font-medium transition-colors ${
+          className={`flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border text-xs font-medium transition-colors ${
             settings.lockRatio
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-border-strong bg-surface text-muted hover:bg-hover hover:text-foreground'
@@ -115,7 +115,7 @@ export function ExportDimensionsColumn({
       </div>
 
       <div className="space-y-2 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.percentageScaling')}
         </h3>
         <div className="grid grid-cols-2 gap-1.5">
@@ -147,14 +147,14 @@ export function ExportDimensionsColumn({
       </div>
 
       <div className="space-y-1.5 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.exportScope')}
         </h3>
         <div className="space-y-1">
           {scopes.map((scope) => (
             <label
               key={scope.id}
-              className={`flex items-center gap-2 rounded-md border px-2 py-1.5 text-[11px] transition-colors ${
+              className={`flex items-center gap-2 rounded-[4px] border px-2 py-1.5 text-[11px] transition-colors ${
                 scope.disabled
                   ? 'cursor-not-allowed border-border bg-panel text-subtle opacity-60'
                   : settings.scope === scope.id

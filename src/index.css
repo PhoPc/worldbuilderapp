@@ -1,10 +1,15 @@
 @import "tailwindcss";
+@import "./styles/controls.css";
 
 @theme {
+  --font-sans: "IBM Plex Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
   --color-app: var(--wb-bg-app);
   --color-panel: var(--wb-bg-panel);
   --color-surface: var(--wb-bg-surface);
   --color-elevated: var(--wb-bg-elevated);
+  --color-input: var(--wb-bg-input);
   --color-hover: var(--wb-bg-hover);
   --color-canvas: var(--wb-bg-canvas);
   --color-border: var(--wb-border-subtle);
@@ -36,44 +41,45 @@
 
 :root,
 :root[data-theme="light"] {
-  --wb-bg-app: #edf0f4;
-  --wb-bg-panel: #f7f8fa;
+  --wb-bg-app: #edeae2;
+  --wb-bg-panel: #f7f5ef;
   --wb-bg-surface: #ffffff;
   --wb-bg-elevated: #ffffff;
-  --wb-bg-hover: #e6ebf2;
-  --wb-bg-canvas: #dfe4ec;
-  --wb-border-subtle: #d5dce6;
-  --wb-border-strong: #b6c2d2;
-  --wb-text-primary: #141b26;
-  --wb-text-secondary: #425066;
-  --wb-text-muted: #68768c;
-  --wb-accent: #2563eb;
-  --wb-accent-hover: #1d4ed8;
+  --wb-bg-input: #ebe7dd;
+  --wb-bg-hover: #e4dfd4;
+  --wb-bg-canvas: #e2ded4;
+  --wb-border-subtle: #d3cec2;
+  --wb-border-strong: #bab3a4;
+  --wb-text-primary: #1a1b1e;
+  --wb-text-secondary: #54565e;
+  --wb-text-muted: #7c7d84;
+  --wb-accent: #ae7209;
+  --wb-accent-hover: #946007;
   --wb-accent-foreground: #ffffff;
-  --wb-accent-soft: #dbeafe;
-  --wb-danger: #dc2626;
-  --wb-danger-soft: #fee2e2;
-  --wb-success: #16a34a;
-  --wb-success-soft: #dcfce7;
-  --wb-badge-2d: #1d4ed8;
-  --wb-badge-2d-bg: #dbeafe;
-  --wb-badge-3d: #b45309;
-  --wb-badge-3d-bg: #fef3c7;
-  --wb-axis-x: #e11d48;
-  --wb-axis-y: #16a34a;
-  --wb-axis-z: #2563eb;
+  --wb-accent-soft: rgba(174, 114, 9, 0.12);
+  --wb-danger: #c92a2a;
+  --wb-danger-soft: rgba(201, 42, 42, 0.12);
+  --wb-success: #1f8a4c;
+  --wb-success-soft: rgba(31, 138, 76, 0.12);
+  --wb-badge-2d: #2d5f8b;
+  --wb-badge-2d-bg: rgba(45, 95, 139, 0.12);
+  --wb-badge-3d: #9a6306;
+  --wb-badge-3d-bg: rgba(174, 114, 9, 0.14);
+  --wb-axis-x: #c92a42;
+  --wb-axis-y: #1f8a4c;
+  --wb-axis-z: #2563b8;
   --wb-swatch-grass: #4d8b46;
   --wb-swatch-sand: #d4b47c;
   --wb-swatch-brick: #a85042;
   --wb-swatch-rock: #737b87;
-  --wb-overlay: rgba(15, 23, 42, 0.42);
-  --wb-grid-line: rgba(30, 41, 59, 0.11);
-  --wb-grid-major: rgba(30, 41, 59, 0.22);
-  --wb-checker-a: #f8fafc;
-  --wb-checker-b: #e2e8f0;
+  --wb-overlay: rgba(20, 19, 17, 0.45);
+  --wb-grid-line: rgba(26, 27, 30, 0.09);
+  --wb-grid-major: rgba(26, 27, 30, 0.2);
+  --wb-checker-a: #f7f5ef;
+  --wb-checker-b: #e5e1d6;
   --wb-scrollbar-track: transparent;
-  --wb-scrollbar-thumb: rgba(100, 116, 139, 0.35);
-  --wb-scrollbar-thumb-hover: rgba(71, 85, 105, 0.55);
+  --wb-scrollbar-thumb: rgba(84, 86, 94, 0.28);
+  --wb-scrollbar-thumb-hover: rgba(84, 86, 94, 0.48);
   --wb-wheel-gradient: conic-gradient(
     #ef4444,
     #f59e0b,
@@ -85,50 +91,51 @@
     #ec4899,
     #ef4444
   );
-  --wb-color-default: #2d6cdf;
+  --wb-color-default: #ae7209;
   color-scheme: light;
 }
 
 :root[data-theme="dark"] {
-  --wb-bg-app: #11151d;
-  --wb-bg-panel: #181d27;
-  --wb-bg-surface: #202735;
-  --wb-bg-elevated: #252e3f;
-  --wb-bg-hover: #2c3649;
-  --wb-bg-canvas: #0d1118;
-  --wb-border-subtle: #2b3446;
-  --wb-border-strong: #414e66;
-  --wb-text-primary: #eef2f8;
-  --wb-text-secondary: #b0bccf;
-  --wb-text-muted: #7c8aa1;
-  --wb-accent: #3b82f6;
-  --wb-accent-hover: #60a5fa;
-  --wb-accent-foreground: #0b1120;
-  --wb-accent-soft: rgba(59, 130, 246, 0.18);
-  --wb-danger: #f87171;
-  --wb-danger-soft: rgba(248, 113, 113, 0.16);
-  --wb-success: #4ade80;
-  --wb-success-soft: rgba(74, 222, 128, 0.16);
-  --wb-badge-2d: #93c5fd;
-  --wb-badge-2d-bg: rgba(59, 130, 246, 0.2);
-  --wb-badge-3d: #fcd34d;
-  --wb-badge-3d-bg: rgba(245, 158, 11, 0.2);
-  --wb-axis-x: #fb7185;
-  --wb-axis-y: #4ade80;
-  --wb-axis-z: #60a5fa;
+  --wb-bg-app: #111214;
+  --wb-bg-panel: #17191c;
+  --wb-bg-surface: #202328;
+  --wb-bg-elevated: #25282e;
+  --wb-bg-input: #101215;
+  --wb-bg-hover: #2a2e35;
+  --wb-bg-canvas: #0d0e10;
+  --wb-border-subtle: #2b2e35;
+  --wb-border-strong: #3c4049;
+  --wb-text-primary: #e9e7e1;
+  --wb-text-secondary: #9599a2;
+  --wb-text-muted: #6d727c;
+  --wb-accent: #dfa224;
+  --wb-accent-hover: #eab33d;
+  --wb-accent-foreground: #15120a;
+  --wb-accent-soft: rgba(223, 162, 36, 0.14);
+  --wb-danger: #e86363;
+  --wb-danger-soft: rgba(232, 99, 99, 0.15);
+  --wb-success: #49b675;
+  --wb-success-soft: rgba(73, 182, 117, 0.15);
+  --wb-badge-2d: #84b8e8;
+  --wb-badge-2d-bg: rgba(132, 184, 232, 0.15);
+  --wb-badge-3d: #f0b949;
+  --wb-badge-3d-bg: rgba(223, 162, 36, 0.16);
+  --wb-axis-x: #e05263;
+  --wb-axis-y: #49b675;
+  --wb-axis-z: #4a90e2;
   --wb-swatch-grass: #3f7d3a;
   --wb-swatch-sand: #b89861;
   --wb-swatch-brick: #944336;
   --wb-swatch-rock: #5f6875;
-  --wb-overlay: rgba(2, 6, 23, 0.65);
-  --wb-grid-line: rgba(148, 163, 184, 0.08);
-  --wb-grid-major: rgba(148, 163, 184, 0.18);
-  --wb-checker-a: #1e2633;
-  --wb-checker-b: #18202c;
+  --wb-overlay: rgba(8, 9, 11, 0.68);
+  --wb-grid-line: rgba(233, 231, 225, 0.06);
+  --wb-grid-major: rgba(233, 231, 225, 0.14);
+  --wb-checker-a: #1b1d21;
+  --wb-checker-b: #15171a;
   --wb-scrollbar-track: transparent;
-  --wb-scrollbar-thumb: rgba(148, 163, 184, 0.28);
-  --wb-scrollbar-thumb-hover: rgba(148, 163, 184, 0.48);
-  --wb-color-default: #4b8bf5;
+  --wb-scrollbar-thumb: rgba(149, 153, 162, 0.25);
+  --wb-scrollbar-thumb-hover: rgba(149, 153, 162, 0.45);
+  --wb-color-default: #dfa224;
   color-scheme: dark;
 }
 
@@ -143,7 +150,7 @@
     overflow: hidden;
     background-color: var(--wb-bg-app);
     color: var(--wb-text-primary);
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
   }
 
@@ -181,7 +188,7 @@
 
 .wb-scroll::-webkit-scrollbar-thumb {
   background-color: var(--wb-scrollbar-thumb);
-  border-radius: 9999px;
+  border-radius: 2px;
 }
 
 .wb-scroll::-webkit-scrollbar-thumb:hover {

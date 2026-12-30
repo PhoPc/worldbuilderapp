@@ -185,42 +185,57 @@ export async function renderMinimapOutput(
     }
     camera.updateMatrixWorld(true);
 
-    for (const item of texts) {
-      if (item.showOnMinimap === false) continue;
-      if (settings.sliceEnabled && (item.position.y < settings.minY || item.position.y > settings.maxY)) continue;
-      const built = buildText3dTexture(item);
-      const geo = new THREE.PlaneGeometry(built.widthMeters, built.heightMeters);
-      const mat = new THREE.MeshBasicMaterial({
-        map: built.texture,
-        transparent: true,
-        side: THREE.DoubleSide,
-        alphaTest: 0.04,
-        depthTest: false,
-        depthWrite: false,
-        toneMapped: false,
-      });
-      const m = new THREE.Mesh(geo, mat);
-      m.position.set(item.position.x, item.position.y, item.position.z);
-      m.scale.set(clampScale3d(item.scale.x), clampScale3d(item.scale.y), clampScale3d(item.scale.z));
+    if (settings.show3dLabels) {
+      const camDir = new THREE.Vector3();
+      for (const item of texts) {
+        if (item.showOnMinimap === false) continue;
+        if (settings.sliceEnabled && (item.position.y < settings.minY || item.position.y > settings.maxY)) continue;
+        const built = buildText3dTexture(item);
+        built.texture.colorSpace = THREE.SRGBColorSpace;
+        built.texture.needsUpdate = true;
+        const geo = new THREE.PlaneGeometry(built.widthMeters, built.heightMeters);
 
-      if (item.orientation === 'billboard') {
-        m.quaternion.copy(camera.quaternion);
-      } else {
+        const isBillboard = item.orientation === 'billboard';
         const euler = new THREE.Euler(
           THREE.MathUtils.degToRad(item.rotation.x),
           THREE.MathUtils.degToRad(item.rotation.y),
           THREE.MathUtils.degToRad(item.rotation.z),
         );
-        const normal = new THREE.Vector3(0, 0, 1).applyEuler(euler);
-        if (!isIso && Math.abs(normal.y) < 0.25) {
-          m.quaternion.copy(camera.quaternion);
-        } else {
-          m.rotation.copy(euler);
-        }
-      }
+        const normal = new THREE.Vector3(0, 0, 1).applyEuler(euler).normalize();
+        const faceTopDown = !isBillboard && !isIso && Math.abs(normal.y) < 0.25;
+        const useOverlay = isBillboard || faceTopDown;
 
-      m.renderOrder = 50;
-      tempTextures.push(built.texture); tempGeos.push(geo); tempMats.push(mat); scene.add(m);
+        const mat = new THREE.MeshBasicMaterial({
+          map: built.texture,
+          transparent: true,
+          side: THREE.DoubleSide,
+          alphaTest: 0.04,
+          depthTest: !useOverlay,
+          depthWrite: false,
+          toneMapped: false,
+          polygonOffset: !useOverlay,
+          polygonOffsetFactor: !useOverlay ? -4 : 0,
+          polygonOffsetUnits: !useOverlay ? -4 : 0,
+        });
+        const m = new THREE.Mesh(geo, mat);
+        m.position.set(item.position.x, item.position.y, item.position.z);
+        m.scale.set(clampScale3d(item.scale.x), clampScale3d(item.scale.y), clampScale3d(item.scale.z));
+
+        if (useOverlay) {
+          m.quaternion.copy(camera.quaternion);
+          m.renderOrder = 50;
+        } else {
+          // Keep exact 3D pose in Iso (and flat world texts in Top-Down); nudge 0.03m toward camera to avoid Z-fighting
+          m.rotation.copy(euler);
+          camDir.copy(camera.position).sub(m.position);
+          const nudge = normal.clone();
+          if (nudge.dot(camDir) < 0) nudge.negate();
+          m.position.addScaledVector(nudge, 0.03);
+          m.renderOrder = 40;
+        }
+
+        tempTextures.push(built.texture); tempGeos.push(geo); tempMats.push(mat); scene.add(m);
+      }
     }
 
     const renderer = getOrCreateMinimapRenderer(widthPx, heightPx);

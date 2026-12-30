@@ -27,10 +27,10 @@ type DragItemPayload =
 function readScenePalette(): ScenePalette {
   const styles = getComputedStyle(document.documentElement);
   return {
-    canvasBg: styles.getPropertyValue('--wb-bg-canvas').trim() || '#0d1118',
-    gridCell: styles.getPropertyValue('--wb-border-subtle').trim() || '#334155',
-    gridSection: styles.getPropertyValue('--wb-border-strong').trim() || '#64748b',
-    accent: styles.getPropertyValue('--wb-accent').trim() || '#3b82f6',
+    canvasBg: styles.getPropertyValue('--wb-bg-canvas').trim() || '#0d0e10',
+    gridCell: styles.getPropertyValue('--wb-border-subtle').trim() || '#2b2e35',
+    gridSection: styles.getPropertyValue('--wb-border-strong').trim() || '#3c4049',
+    accent: styles.getPropertyValue('--wb-accent').trim() || '#dfa224',
   };
 }
 
@@ -256,10 +256,10 @@ export function Level3dViewport() {
 
       {webglLost && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-canvas/90 p-6 backdrop-blur-sm">
-          <div className="max-w-sm space-y-2 rounded-xl border border-danger/40 bg-panel p-5 text-center shadow-xl">
+          <div className="max-w-sm space-y-2 rounded-[6px] border border-danger/40 bg-panel p-5 text-center">
             <h3 className="text-sm font-semibold text-foreground">{t('level3d.webglLostTitle')}</h3>
             <p className="text-xs text-muted">{t('level3d.webglLostBody')}</p>
-            <button type="button" onClick={() => window.location.reload()} className="mt-2 h-8 rounded-md bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
+            <button type="button" onClick={() => window.location.reload()} className="mt-2 h-8 rounded-[4px] bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
               {t('common.reload')}
             </button>
           </div>
@@ -284,12 +284,13 @@ export function Level3dViewport() {
 
       {!isWalk && <CamRotationGizmo ref={gizmoRef} onSelectPreset={requestCameraPreset} />}
 
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-md border border-border bg-panel/90 px-2.5 py-1 font-mono text-[11px] text-muted backdrop-blur-sm">
+      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-[4px] border border-border-strong bg-panel/92 px-2.5 py-1 font-mono text-[11px] text-muted backdrop-blur-md">
         <span>{t('level3d.worldScale')}</span>
         <span className="text-subtle">•</span>
         <span>{t('level3d.objectCount', { count: objects.length })}</span>
         <span className="text-subtle">•</span>
         <span>{camLabel}</span>
+        {cameraMode === 'free' && (<><span className="text-subtle">•</span><span>{t('level3d.freeFlyHint')}</span></>)}
         {snapEnabled && !isWalk && (<><span className="text-subtle">•</span><span>{t('level3d.snap')}: {stepScale}{t('common.meters')}</span></>)}
         {activeName && !isWalk && (<><span className="text-subtle">•</span><span className="font-sans text-foreground">{activeName}</span></>)}
       </div>

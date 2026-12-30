@@ -24,7 +24,7 @@ export function MinimapCameraColumn({ settings, onUpdate, onFitY }: MinimapCamer
   return (
     <div className="space-y-3 text-xs">
       <div className="space-y-1.5">
-        <span className="block text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <span className="block wb-section-title">
           {t('minimap.cameraAndSlice')}
         </span>
 
@@ -148,7 +148,7 @@ export function MinimapCameraColumn({ settings, onUpdate, onFitY }: MinimapCamer
       </div>
 
       <div className="space-y-2 border-t border-border pt-2.5">
-        <span className="block text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <span className="block wb-section-title">
           {t('minimap.overlayAndOutput')}
         </span>
 
@@ -180,6 +180,15 @@ export function MinimapCameraColumn({ settings, onUpdate, onFitY }: MinimapCamer
             ))}
           </div>
         </div>
+
+        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-foreground">
+          <input
+            type="checkbox"
+            checked={settings.show3dLabels}
+            onChange={(event) => onUpdate({ show3dLabels: event.target.checked })}
+          />
+          <span>{t('minimap.show3dLabels')}</span>
+        </label>
 
         <div className="flex items-center justify-between gap-2">
           <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-foreground">
@@ -248,7 +257,7 @@ export function MinimapCameraColumn({ settings, onUpdate, onFitY }: MinimapCamer
           />
         </label>
 
-        <label className="flex cursor-pointer items-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground hover:border-border-strong">
+        <label className="flex cursor-pointer items-center gap-2 rounded-[4px] border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground hover:border-border-strong">
           <input
             type="checkbox"
             checked={settings.exportMetadataJson}

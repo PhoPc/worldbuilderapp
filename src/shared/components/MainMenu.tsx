@@ -82,7 +82,7 @@ export function MainMenu({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}
         aria-haspopup="menu"
-        className={`flex h-7 items-center gap-1 rounded-md border px-2.5 text-xs font-medium transition-colors ${
+        className={`flex h-7 items-center gap-1 rounded-[4px] border px-2.5 text-xs font-medium transition-colors ${
           isOpen
             ? 'border-accent bg-accent-soft text-foreground'
             : 'border-transparent bg-transparent text-foreground hover:bg-hover'
@@ -98,7 +98,7 @@ export function MainMenu({
             ref={menuRef}
             role="menu"
             style={{ top: position.top, left: position.left }}
-            className="fixed z-[9999] w-52 overflow-hidden rounded-lg border border-border-strong bg-elevated py-1 shadow-xl"
+            className="fixed z-[9999] w-52 overflow-hidden rounded-[5px] border border-border-strong bg-elevated py-1"
           >
             <button
               type="button"

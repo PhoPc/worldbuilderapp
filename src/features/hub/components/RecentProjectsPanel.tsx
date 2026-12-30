@@ -15,11 +15,11 @@ export function RecentProjectsPanel({ onOpenProject, onRemoveProject }: RecentPr
 
   return (
     <div className="flex h-full min-h-[260px] flex-col">
-      <h2 className="mb-3 text-base font-semibold tracking-tight text-foreground">
+      <h2 className="wb-section-title mb-3">
         {t('hub.recentProjects')}
       </h2>
 
-      <div className="wb-scroll flex-1 overflow-y-auto rounded-lg border border-border-strong bg-surface p-2">
+      <div className="wb-scroll flex-1 overflow-y-auto rounded-[5px] border border-border-strong bg-input/60 p-2">
         {recentProjects.length === 0 ? (
           <div className="flex h-full min-h-[200px] items-center justify-center px-6 text-center text-xs leading-relaxed text-subtle">
             {t('hub.noRecentProjects')}
@@ -29,10 +29,10 @@ export function RecentProjectsPanel({ onOpenProject, onRemoveProject }: RecentPr
             {recentProjects.map((project) => (
               <li
                 key={project.id}
-                className="flex items-center gap-2 rounded-md border border-border bg-panel px-2.5 py-2 transition-colors hover:border-border-strong hover:bg-hover"
+                className="flex items-center gap-2 rounded-[4px] border border-border bg-panel px-2.5 py-2 transition-colors hover:border-border-strong hover:bg-hover"
               >
                 <span
-                  className={`inline-flex h-6 w-9 shrink-0 items-center justify-center rounded text-[11px] font-bold tracking-wide ${
+                  className={`inline-flex h-6 w-9 shrink-0 items-center justify-center rounded-[3px] font-mono text-[10px] font-semibold tracking-wide ${
                     project.projectType === 'map2d'
                       ? 'bg-badge-2d-bg text-badge-2d'
                       : 'bg-badge-3d-bg text-badge-3d'
@@ -52,7 +52,7 @@ export function RecentProjectsPanel({ onOpenProject, onRemoveProject }: RecentPr
                   {project.projectType === 'map2d' &&
                     project.width !== undefined &&
                     project.height !== undefined && (
-                      <div className="text-[10px] text-subtle">
+                      <div className="font-mono text-[10px] text-subtle">
                         {project.width} × {project.height} {t('common.pixels')}
                       </div>
                     )}

@@ -50,7 +50,7 @@ export function Map2dLeftTools() {
     <aside className="wb-scroll h-full w-60 shrink-0 space-y-3 overflow-x-hidden overflow-y-auto border-r border-border bg-panel p-2.5 text-xs">
       <section className="space-y-1.5">
         <div className="flex items-center justify-between gap-1">
-          <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <h3 className="wb-section-title">
             {t('map2d.selectionTools')}
           </h3>
           {hasSelection && (
@@ -71,7 +71,7 @@ export function Map2dLeftTools() {
               key={id}
               type="button"
               onClick={() => setActiveTool(id)}
-              className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-2 text-[11px] font-medium transition-colors ${
+              className={`flex flex-col items-center justify-center gap-1 rounded-[4px] border px-2 py-2 text-[11px] font-medium transition-colors ${
                 activeTool === id
                   ? 'border-accent bg-accent-soft text-foreground'
                   : 'border-border bg-surface text-muted hover:border-border-strong hover:bg-hover hover:text-foreground'
@@ -96,7 +96,7 @@ export function Map2dLeftTools() {
         <button
           type="button"
           onClick={() => setActiveTool('eraser')}
-          className={`flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-xs font-semibold transition-colors ${
+          className={`flex h-7 w-full items-center gap-1.5 rounded-[4px] border px-2 text-xs font-semibold transition-colors ${
             activeTool === 'eraser'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-transparent text-foreground hover:bg-hover'
@@ -158,7 +158,7 @@ export function Map2dLeftTools() {
         <button
           type="button"
           onClick={() => setActiveTool('pan')}
-          className={`flex h-8 w-full items-center gap-2 rounded-md border px-2.5 text-xs font-semibold transition-colors ${
+          className={`flex h-8 w-full items-center gap-2 rounded-[4px] border px-2.5 text-xs font-semibold transition-colors ${
             activeTool === 'pan'
               ? 'border-accent bg-accent-soft text-foreground'
               : 'border-border bg-surface text-foreground hover:bg-hover'

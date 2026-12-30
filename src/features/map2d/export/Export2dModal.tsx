@@ -177,19 +177,19 @@ export function Export2dModal() {
         <div className="flex flex-col justify-between gap-4 border-t border-border pt-3 md:border-l md:pl-4 lg:border-t-0 lg:pt-0">
           <div className="space-y-3">
             <label className="block space-y-1">
-              <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+              <span className="wb-section-title">
                 {t('export2d.exportName')}
               </span>
               <input
                 type="text"
                 value={settings.fileName}
                 onChange={(event) => handleUpdate({ fileName: event.target.value })}
-                className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+                className="h-8 w-full rounded-[4px] border border-border-strong bg-input px-2.5 text-xs text-foreground outline-none focus:border-accent"
               />
             </label>
 
-            <div className="rounded-lg border border-border bg-surface p-3 text-xs">
-              <p className="text-[10px] font-semibold tracking-wider text-muted uppercase">
+            <div className="rounded-[5px] border border-border bg-surface p-3 text-xs">
+              <p className="wb-section-title">
                 {t('export2d.estimatedSize')}
               </p>
               <p className="mt-1 font-mono text-base font-semibold text-foreground">
@@ -209,7 +209,7 @@ export function Export2dModal() {
             <button
               type="button"
               onClick={closeExportModal}
-              className="h-8 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-hover"
+              className="h-8 rounded-[4px] border border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:bg-hover"
             >
               {t('common.cancel')}
             </button>
@@ -217,7 +217,7 @@ export function Export2dModal() {
               type="button"
               disabled={!result || isRendering}
               onClick={handleExport}
-              className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-50"
+              className="flex h-8 items-center gap-1.5 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               <Download className="h-3.5 w-3.5" />
               <span>{t('export2d.exportButton')}</span>

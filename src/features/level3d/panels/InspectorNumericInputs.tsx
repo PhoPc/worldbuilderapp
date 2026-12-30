@@ -30,6 +30,11 @@ export function Vec3InspectorGroup({
     y: 'text-axis-y',
     z: 'text-axis-z',
   };
+  const axisBorders: Record<keyof Vec3, string> = {
+    x: 'border-l-axis-x',
+    y: 'border-l-axis-y',
+    z: 'border-l-axis-z',
+  };
 
   return (
     <div className="space-y-1">
@@ -45,6 +50,7 @@ export function Vec3InspectorGroup({
             field={field}
             axis={axis}
             axisColor={axisColors[axis]}
+            axisBorder={axisBorders[axis]}
             ariaLabel={`${label} ${axis.toUpperCase()}`}
             value={object[field][axis]}
             vecValue={object[field]}
@@ -64,6 +70,7 @@ interface NumericAxisInputProps {
   field: 'position' | 'scale' | 'rotation';
   axis: keyof Vec3;
   axisColor: string;
+  axisBorder: string;
   ariaLabel: string;
   value: number;
   vecValue: Vec3;
@@ -78,6 +85,7 @@ function NumericAxisInput({
   field,
   axis,
   axisColor,
+  axisBorder,
   ariaLabel,
   value,
   vecValue,
@@ -135,7 +143,7 @@ function NumericAxisInput({
   };
 
   return (
-    <label className="flex h-7 items-center overflow-hidden rounded border border-border-strong bg-surface focus-within:border-accent">
+    <label className={`flex h-7 items-center overflow-hidden rounded-[4px] border border-border-strong border-l-2 bg-input focus-within:border-accent ${axisBorder}`}>
       <span className={`w-4 shrink-0 text-center font-mono text-[10px] font-bold uppercase ${axisColor}`}>
         {axis}
       </span>
@@ -228,7 +236,7 @@ export function UvTileInput({ object, label, onLiveChange, onCommit }: UvTileInp
           commit();
         }}
         aria-label={label}
-        className="h-7 w-full rounded border border-border-strong bg-surface px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
+        className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
       />
     </label>
   );

@@ -31,32 +31,32 @@ export function MinimapPreviewColumn({
     <div className="flex flex-col justify-between gap-3">
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <span className="wb-section-title">
             {t('minimap.livePreview')}
           </span>
           <button
             type="button"
             disabled={isRendering}
             onClick={onRefresh}
-            className="flex h-6 items-center gap-1 rounded border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground hover:bg-hover disabled:opacity-50"
+            className="flex h-6 items-center gap-1 rounded-[4px] border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground hover:bg-hover disabled:opacity-50"
           >
             <RefreshCw className={`h-3 w-3 ${isRendering ? 'animate-spin' : ''}`} />
             <span>{t('minimap.refreshPreview')}</span>
           </button>
         </div>
 
-        <div className="wb-canvas-checker relative flex aspect-square max-h-[340px] w-full items-center justify-center overflow-hidden rounded-lg border border-border-strong p-2">
+        <div className="wb-canvas-checker relative flex aspect-square max-h-[340px] w-full items-center justify-center overflow-hidden rounded-[5px] border border-border-strong p-2">
           {result ? (
             <img
               src={result.previewUrl}
               alt={t('minimap.livePreview')}
-              className="max-h-full max-w-full rounded object-contain shadow-sm"
+              className="max-h-full max-w-full rounded-[3px] object-contain"
             />
           ) : (
             <Loader2 className="h-5 w-5 animate-spin text-muted" />
           )}
           {isRendering && result && (
-            <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded bg-panel/90 px-2 py-0.5 text-[10px] text-muted shadow">
+            <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-[4px] border border-border-strong bg-panel/92 px-2 py-0.5 text-[10px] text-muted backdrop-blur-md">
               <Loader2 className="h-3 w-3 animate-spin" />
               <span>{t('minimap.rendering')}</span>
             </div>
@@ -64,7 +64,7 @@ export function MinimapPreviewColumn({
         </div>
 
         {result && (
-          <div className="grid grid-cols-2 gap-1.5 rounded-md border border-border bg-surface p-2 font-mono text-[10px] text-muted">
+          <div className="grid grid-cols-2 gap-1.5 rounded-[4px] border border-border bg-input/60 p-2 font-mono text-[10px] text-muted">
             <div>
               <span className="block text-[9px] text-subtle uppercase">{t('minimap.dimensions')}</span>
               <span className="text-foreground">
@@ -98,7 +98,7 @@ export function MinimapPreviewColumn({
         <button
           type="button"
           onClick={onCancel}
-          className="h-8 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover"
+          className="h-8 rounded-[4px] border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover"
         >
           {t('common.cancel')}
         </button>
@@ -106,7 +106,7 @@ export function MinimapPreviewColumn({
           type="button"
           disabled={!result || isRendering}
           onClick={onExport}
-          className="flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
+          className="flex h-8 items-center gap-1.5 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
         >
           <Download className="h-3.5 w-3.5" />
           <span>{t('level3d.exportMinimap')}</span>

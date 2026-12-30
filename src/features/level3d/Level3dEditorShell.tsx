@@ -6,6 +6,7 @@ import { ExportMinimapModal } from './minimap/ExportMinimapModal';
 import { Level3dLeftTools } from './panels/Level3dLeftTools';
 import { Level3dRightPanel } from './panels/Level3dRightPanel';
 import { Level3dTopBar, type Level3dTopBarProps } from './panels/Level3dTopBar';
+import { freeCamRmbRef } from './scene/FreeCameraController';
 import { Level3dViewport } from './scene/Level3dViewport';
 import { useLevel3dStore } from './store/useLevel3dStore';
 
@@ -76,12 +77,8 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         return;
       }
 
+      const isFreeFlying = store.cameraMode === 'free' && freeCamRmbRef.active;
       const isFree = store.cameraMode === 'free';
-      const plainNavKey =
-        !event.ctrlKey &&
-        !event.metaKey &&
-        !event.altKey &&
-        ['w', 'a', 's', 'd', 'q', 'e'].includes(event.key.toLowerCase());
 
       if (eventMatchesBinding(event, kb.undo)) {
         event.preventDefault();
@@ -96,6 +93,8 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         store.redo();
         return;
       }
+      if (isFreeFlying) return;
+
       if (eventMatchesBinding(event, kb.level3dDuplicate)) {
         event.preventDefault();
         store.duplicateSelected();
@@ -108,7 +107,6 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         if (event.key === '4') { store.setActiveTool('scale'); return; }
         if (event.key === '5') { store.setActiveTool('morph'); return; }
       }
-      if (isFree && plainNavKey) return;
 
       if (eventMatchesBinding(event, kb.level3dSelect)) {
         store.setActiveTool('select');

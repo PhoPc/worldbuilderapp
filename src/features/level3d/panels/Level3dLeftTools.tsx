@@ -77,7 +77,7 @@ export function Level3dLeftTools() {
   return (
     <aside className="wb-scroll h-full w-56 shrink-0 space-y-3 overflow-x-hidden overflow-y-auto border-r border-border bg-panel p-2.5 text-xs">
       <section className="space-y-1.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.transformTools')}
         </h3>
         <div className="grid grid-cols-2 gap-1.5">
@@ -86,7 +86,7 @@ export function Level3dLeftTools() {
               key={id}
               type="button"
               onClick={() => setActiveTool(id)}
-              className={`flex flex-col items-center justify-center gap-1 rounded-md border px-2 py-2 text-[11px] font-medium ${
+              className={`flex flex-col items-center justify-center gap-1 rounded-[4px] border px-2 py-2 text-[11px] font-medium ${
                 id === 'morph' ? 'col-span-2 flex-row gap-2 py-1.5' : ''
               } ${
                 activeTool === id
@@ -105,7 +105,7 @@ export function Level3dLeftTools() {
       </section>
 
       <section className="space-y-1.5 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.objects3d')}
         </h3>
         <div className="grid grid-cols-2 gap-1.5">
@@ -117,7 +117,7 @@ export function Level3dLeftTools() {
               onDragStart={(event) => startLevel3dDrag(event, { type: 'primitive', kind: id, label })}
               onClick={() => addPrimitive(id, label)}
               title={t('level3d.dragCustomObjectHint')}
-              className="flex flex-col items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-2 text-center text-[10px] font-medium leading-tight text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
+              className="flex flex-col items-center justify-center gap-1.5 rounded-[4px] border border-border bg-surface px-1.5 py-2 text-center text-[10px] font-medium leading-tight text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
             >
               <Icon className="h-4 w-4 text-foreground" />
               <span>{label}</span>
@@ -127,7 +127,7 @@ export function Level3dLeftTools() {
       </section>
 
       <section className="space-y-1.5 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.lights')}
         </h3>
         <div className="grid grid-cols-2 gap-1.5">
@@ -139,9 +139,9 @@ export function Level3dLeftTools() {
             }
             onClick={() => addLight('point', t('level3d.pointLight'))}
             title={t('level3d.dragCustomObjectHint')}
-            className="flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1.5 py-2 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
+            className="flex flex-col items-center justify-center gap-1 rounded-[4px] border border-border bg-surface px-1.5 py-2 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
           >
-            <Lightbulb className="h-4 w-4 text-amber-500" />
+            <Lightbulb className="h-4 w-4 text-accent" />
             <span>{t('level3d.pointLight')}</span>
           </button>
           <button
@@ -152,9 +152,9 @@ export function Level3dLeftTools() {
             }
             onClick={() => addLight('spot', t('level3d.spotLight'))}
             title={t('level3d.dragCustomObjectHint')}
-            className="flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1.5 py-2 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
+            className="flex flex-col items-center justify-center gap-1 rounded-[4px] border border-border bg-surface px-1.5 py-2 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
           >
-            <Flashlight className="h-4 w-4 text-amber-500" />
+            <Flashlight className="h-4 w-4 text-accent" />
             <span>{t('level3d.spotLight')}</span>
           </button>
           <button
@@ -165,7 +165,7 @@ export function Level3dLeftTools() {
             }
             onClick={() => addTextLabel(t('level3d.addText'))}
             title={t('level3d.dragCustomObjectHint')}
-            className="col-span-2 flex flex-row items-center justify-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
+            className="col-span-2 flex flex-row items-center justify-center gap-2 rounded-[4px] border border-border bg-surface px-2 py-1.5 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
           >
             <Type className="h-3.5 w-3.5 text-accent" />
             <span>{t('level3d.addText')}</span>
@@ -174,7 +174,7 @@ export function Level3dLeftTools() {
       </section>
 
       <section className="space-y-1.5 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.utilities')}
         </h3>
 
@@ -183,7 +183,7 @@ export function Level3dLeftTools() {
             type="button"
             disabled={!hasSelection}
             onClick={duplicateSelected}
-            className="flex h-7 w-full items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-45 disabled:hover:bg-surface"
+            className="flex h-7 w-full items-center gap-2 rounded-[4px] border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:bg-hover disabled:opacity-45 disabled:hover:bg-surface"
           >
             <Copy className="h-3.5 w-3.5 text-muted" />
             <span>{t('level3d.duplicate')}</span>
@@ -194,7 +194,7 @@ export function Level3dLeftTools() {
             type="button"
             disabled={!hasSelection}
             onClick={deleteSelected}
-            className="flex h-7 w-full items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:bg-danger-soft hover:text-danger disabled:opacity-45 disabled:hover:bg-surface disabled:hover:text-foreground"
+            className="flex h-7 w-full items-center gap-2 rounded-[4px] border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:bg-danger-soft hover:text-danger disabled:opacity-45 disabled:hover:bg-surface disabled:hover:text-foreground"
           >
             <Trash2 className="h-3.5 w-3.5 text-muted" />
             <span>{t('common.delete')}</span>
@@ -204,7 +204,7 @@ export function Level3dLeftTools() {
           <button
             type="button"
             onClick={focusSelected}
-            className="flex h-7 w-full items-center gap-2 rounded-md border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:bg-hover"
+            className="flex h-7 w-full items-center gap-2 rounded-[4px] border border-border bg-surface px-2.5 text-xs font-medium text-foreground hover:bg-hover"
           >
             <Crosshair className="h-3.5 w-3.5 text-muted" />
             <span>{t('level3d.focusSelected')}</span>
@@ -219,7 +219,7 @@ export function Level3dLeftTools() {
                   key={mode.id}
                   type="button"
                   onClick={() => setCameraMode(mode.id)}
-                  className={`h-7 rounded border px-1 text-[10px] font-medium ${
+                  className={`h-7 rounded-[4px] border px-1 text-[10px] font-medium ${
                     cameraMode === mode.id
                       ? 'border-accent bg-accent-soft text-foreground'
                       : 'border-border bg-surface text-muted hover:bg-hover hover:text-foreground'
@@ -234,7 +234,7 @@ export function Level3dLeftTools() {
           <button
             type="button"
             onClick={toggleGrid}
-            className={`flex h-7 w-full items-center gap-2 rounded-md border px-2.5 text-xs font-medium ${
+            className={`flex h-7 w-full items-center gap-2 rounded-[4px] border px-2.5 text-xs font-medium ${
               gridVisible
                 ? 'border-accent bg-accent-soft text-foreground'
                 : 'border-border bg-surface text-muted hover:bg-hover'

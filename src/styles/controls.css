@@ -1,0 +1,134 @@
+/* Tabular numerals for crisp alignment in numeric readouts & inputs */
+.font-mono,
+input[type="number"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Hide native spinner arrows so narrow numeric inputs never clip digits */
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+/* Sharp technical micro-label utility */
+.wb-section-title {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--wb-text-secondary);
+}
+
+/* Custom Range Slider */
+input[type="range"] {
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+  cursor: pointer;
+  height: 14px;
+  margin: 0;
+}
+
+input[type="range"]:focus-visible {
+  outline: 1px solid var(--wb-accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--wb-border-strong);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 11px;
+  height: 11px;
+  margin-top: -4px;
+  border-radius: 2px;
+  background: var(--wb-text-primary);
+  border: 1px solid var(--wb-bg-app);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+input[type="range"]:hover::-webkit-slider-thumb,
+input[type="range"]:active::-webkit-slider-thumb,
+input[type="range"]:focus-visible::-webkit-slider-thumb {
+  background: var(--wb-accent);
+  border-color: var(--wb-accent);
+}
+
+input[type="range"]::-moz-range-track {
+  height: 3px;
+  border-radius: 2px;
+  background: var(--wb-border-strong);
+}
+
+input[type="range"]::-moz-range-thumb {
+  width: 11px;
+  height: 11px;
+  border-radius: 2px;
+  background: var(--wb-text-primary);
+  border: 1px solid var(--wb-bg-app);
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+input[type="range"]:hover::-moz-range-thumb,
+input[type="range"]:active::-moz-range-thumb,
+input[type="range"]:focus-visible::-moz-range-thumb {
+  background: var(--wb-accent);
+  border-color: var(--wb-accent);
+}
+
+/* Custom Checkbox (isolated to input[type="checkbox"]; never touches button[role="switch"]) */
+input[type="checkbox"]:not(.sr-only) {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  border-radius: 3px;
+  border: 1px solid var(--wb-border-strong);
+  background-color: var(--wb-bg-input);
+  display: inline-grid;
+  place-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+input[type="checkbox"]:not(.sr-only):hover {
+  border-color: var(--wb-accent);
+}
+
+input[type="checkbox"]:not(.sr-only):checked {
+  background-color: var(--wb-accent);
+  border-color: var(--wb-accent);
+}
+
+input[type="checkbox"]:not(.sr-only):checked::before {
+  content: "";
+  width: 8px;
+  height: 5px;
+  border-left: 1.75px solid var(--wb-accent-foreground);
+  border-bottom: 1.75px solid var(--wb-accent-foreground);
+  transform: rotate(-45deg) translate(0.5px, -0.75px);
+}
+
+input[type="checkbox"]:not(.sr-only):focus-visible {
+  outline: 1px solid var(--wb-accent);
+  outline-offset: 1px;
+}
+
+input[type="checkbox"]:not(.sr-only):disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}

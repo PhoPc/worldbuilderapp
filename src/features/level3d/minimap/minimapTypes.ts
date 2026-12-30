@@ -36,6 +36,7 @@ export interface MinimapSettings {
   tags: Record<MinimapTag, TagRenderConfig>;
   showGrid: boolean;
   gridSpacing: 1 | 5;
+  show3dLabels: boolean;
   transparentBg: boolean;
   bgColor: string;
   resolution: number;
@@ -100,6 +101,7 @@ export function createDefaultMinimapSettings(baseName: string): MinimapSettings 
     },
     showGrid: true,
     gridSpacing: 1,
+    show3dLabels: true,
     transparentBg: false,
     bgColor: '#f8fafc',
     resolution: 1024,

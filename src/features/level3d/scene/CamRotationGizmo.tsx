@@ -102,7 +102,7 @@ export const CamRotationGizmo = memo(
     ];
 
     return (
-      <div className="absolute top-3 right-3 flex flex-col items-center gap-1.5 rounded-xl border border-border-strong bg-panel/90 p-2 shadow-md backdrop-blur-sm">
+      <div className="absolute top-3 right-3 flex flex-col items-center gap-1.5 rounded-[5px] border border-border-strong bg-panel/92 p-2 backdrop-blur-md">
         <svg
           ref={svgRef}
           viewBox="0 0 84 84"
@@ -163,7 +163,7 @@ export const CamRotationGizmo = memo(
           ))}
         </svg>
 
-        <span className="text-[10px] font-semibold text-muted">{t('level3d.camRotation')}</span>
+        <span className="wb-section-title">{t('level3d.camRotation')}</span>
 
         <div className="grid w-full grid-cols-3 gap-1">
           {presets.map((preset) => (
@@ -171,7 +171,7 @@ export const CamRotationGizmo = memo(
               key={preset.id}
               type="button"
               onClick={() => onSelectPreset(preset.id)}
-              className="rounded border border-border bg-surface px-1 py-0.5 text-[9px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
+              className="rounded-[3px] border border-border bg-surface px-1 py-0.5 font-mono text-[9px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
             >
               {preset.label}
             </button>

@@ -30,15 +30,15 @@ export function ExportPreviewColumn({
   return (
     <div className="flex flex-col gap-3">
       <div className="space-y-1.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.livePreview')}
         </h3>
-        <div className="wb-canvas-checker relative flex h-44 w-full items-center justify-center overflow-hidden rounded-lg border border-border-strong p-2">
+        <div className="wb-canvas-checker relative flex h-44 w-full items-center justify-center overflow-hidden rounded-[5px] border border-border-strong p-2">
           {result?.previewUrl ? (
             <img
               src={result.previewUrl}
               alt={t('export2d.livePreview')}
-              className="max-h-full max-w-full rounded-sm object-contain shadow-md"
+              className="max-h-full max-w-full rounded-[3px] object-contain"
               style={{
                 imageRendering: settings.resampling === 'sharp' ? 'pixelated' : 'auto',
                 opacity: isRendering ? 0.65 : 1,
@@ -68,7 +68,7 @@ export function ExportPreviewColumn({
       </div>
 
       <div className="space-y-2 border-t border-border pt-2.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('export2d.exportContent')}
         </h3>
         <div className="grid grid-cols-2 gap-1">
@@ -97,7 +97,7 @@ export function ExportPreviewColumn({
         </div>
 
         {settings.contentMode === 'selected' && (
-          <ul className="wb-scroll max-h-32 space-y-1 overflow-y-auto rounded-md border border-border bg-surface p-1.5">
+          <ul className="wb-scroll max-h-32 space-y-1 overflow-y-auto rounded-[4px] border border-border bg-input/60 p-1.5">
             {[...layers].reverse().map((layer) => {
               const checked = settings.selectedLayerIds.includes(layer.id);
               return (

@@ -138,7 +138,7 @@ export function SelectField({
     }
   };
 
-  const heightClass = size === 'md' ? 'h-8 text-xs px-2.5 rounded-md' : 'h-7 text-[11px] px-2 rounded';
+  const heightClass = size === 'md' ? 'h-8 text-xs px-2.5 rounded-[4px]' : 'h-7 text-[11px] px-2 rounded-[4px]';
 
   return (
     <>
@@ -152,9 +152,9 @@ export function SelectField({
         aria-haspopup="listbox"
         onClick={() => setOpen((prev) => !prev)}
         onKeyDown={handleKeyDown}
-        className={`inline-flex min-w-0 shrink-0 items-center justify-between gap-1.5 border border-border-strong bg-surface leading-none text-foreground outline-none hover:border-border-strong focus:border-accent ${heightClass} ${className}`}
+        className={`inline-flex min-w-0 shrink-0 items-center justify-between gap-1.5 border border-border-strong bg-input py-0 text-foreground outline-none hover:border-accent/70 focus:border-accent ${heightClass} ${className}`}
       >
-        <span className="min-w-0 flex-1 truncate text-left" style={selectedOption?.style}>
+        <span className="block min-w-0 flex-1 -translate-y-[0.5px] truncate text-left leading-[1.2]" style={selectedOption?.style}>
           {selectedOption?.label ?? ''}
         </span>
         <ChevronDown
@@ -174,7 +174,7 @@ export function SelectField({
               width: pos.width,
               transform: pos.openUpward ? 'translateY(-100%)' : undefined,
             }}
-            className="wb-scroll fixed z-[10000] max-h-56 overflow-y-auto rounded-md border border-border-strong bg-elevated p-1 shadow-xl"
+            className="wb-scroll fixed z-[10000] max-h-56 overflow-y-auto rounded-[5px] border border-border-strong bg-elevated p-1"
           >
             {options.map((opt, idx) => {
               const isSelected = opt.value === value;
@@ -194,7 +194,7 @@ export function SelectField({
                     triggerRef.current?.focus();
                   }}
                   style={opt.style}
-                  className={`flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-left leading-tight disabled:cursor-not-allowed disabled:opacity-40 ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-[3px] px-2 py-1.5 text-left disabled:cursor-not-allowed disabled:opacity-40 ${
                     size === 'md' ? 'text-xs' : 'text-[11px]'
                   } ${
                     isSelected
@@ -204,7 +204,7 @@ export function SelectField({
                         : 'text-foreground hover:bg-hover'
                   }`}
                 >
-                  <span className="min-w-0 flex-1 truncate">{opt.label}</span>
+                  <span className="block min-w-0 flex-1 -translate-y-[0.5px] truncate leading-[1.2]">{opt.label}</span>
                   {isSelected && <Check className="h-3 w-3 shrink-0 text-accent" />}
                 </button>
               );

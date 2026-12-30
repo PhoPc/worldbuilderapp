@@ -94,17 +94,17 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
     <Modal isOpen={isOpen} title={t('new2d.title')} onClose={close} maxWidthClass="max-w-md">
       <div className="space-y-4 text-xs">
         <section className="space-y-2">
-          <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <h3 className="wb-section-title">
             {t('new2d.presetResolutions')}
           </h3>
 
-          <div className="wb-scroll max-h-48 space-y-1.5 overflow-y-auto rounded-lg border border-border-strong bg-surface p-2">
+          <div className="wb-scroll max-h-48 space-y-1.5 overflow-y-auto rounded-[5px] border border-border-strong bg-input/60 p-2">
             {presets.map((preset) => {
               const isSelected = selectedPresetId === preset.id;
               return (
                 <div
                   key={preset.id}
-                  className={`flex items-center gap-1 rounded-md border px-2.5 py-1.5 transition-colors ${
+                  className={`flex items-center gap-1 rounded-[4px] border px-2.5 py-1.5 transition-colors ${
                     isSelected
                       ? 'border-accent bg-accent-soft text-foreground'
                       : 'border-transparent bg-panel text-foreground hover:border-border-strong hover:bg-hover'
@@ -113,7 +113,7 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
                   <button
                     type="button"
                     onClick={() => handleSelectPreset(preset)}
-                    className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left"
+                    className="flex min-w-0 flex-1 items-center justify-between gap-2 text-left font-mono text-[11px]"
                   >
                     <span className="font-medium">
                       {preset.width} × {preset.height}{' '}
@@ -141,13 +141,13 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
             <button
               type="button"
               onClick={handleOpenAddPreset}
-              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-md border border-dashed border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-accent hover:bg-accent-soft"
+              className="flex h-8 w-full items-center justify-center gap-1.5 rounded-[4px] border border-dashed border-border-strong bg-surface px-3 text-xs font-medium text-foreground transition-colors hover:border-accent hover:bg-accent-soft"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>{t('new2d.addCustomPreset')}</span>
             </button>
           ) : (
-            <div className="space-y-2 rounded-lg border border-accent bg-accent-soft/40 p-2.5">
+            <div className="space-y-2 rounded-[5px] border border-accent bg-accent-soft/40 p-2.5">
               <div className="flex items-center justify-between">
                 <span className="text-[11px] font-medium text-foreground">
                   {t('new2d.customPresetRatio', {
@@ -171,7 +171,7 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
                   value={presetWidth}
                   onChange={(event) => setPresetWidth(Number(event.target.value))}
                   aria-label={t('new2d.width')}
-                  className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2 text-xs text-foreground outline-none focus:border-accent"
+                  className="h-8 min-w-0 flex-1 rounded-[4px] border border-border-strong bg-input px-2 font-mono text-xs text-foreground outline-none focus:border-accent"
                 />
                 <span className="text-muted">×</span>
                 <input
@@ -181,12 +181,12 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
                   value={presetHeight}
                   onChange={(event) => setPresetHeight(Number(event.target.value))}
                   aria-label={t('new2d.height')}
-                  className="h-8 min-w-0 flex-1 rounded-md border border-border-strong bg-surface px-2 text-xs text-foreground outline-none focus:border-accent"
+                  className="h-8 min-w-0 flex-1 rounded-[4px] border border-border-strong bg-input px-2 font-mono text-xs text-foreground outline-none focus:border-accent"
                 />
                 <button
                   type="button"
                   onClick={handleSaveCustomPreset}
-                  className="h-8 shrink-0 rounded-md bg-accent px-3 text-xs font-medium text-accent-foreground hover:bg-accent-hover"
+                  className="h-8 shrink-0 rounded-[4px] bg-accent px-3 text-xs font-medium text-accent-foreground hover:bg-accent-hover"
                 >
                   {t('new2d.savePreset')}
                 </button>
@@ -196,7 +196,7 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
         </section>
 
         <section className="space-y-2.5 border-t border-border pt-3.5">
-          <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+          <h3 className="wb-section-title">
             {t('new2d.customResolution')}
           </h3>
 
@@ -207,7 +207,7 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
               value={projectName}
               onChange={(event) => setProjectName(event.target.value)}
               placeholder={t('new2d.projectNamePlaceholder')}
-              className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+              className="h-8 w-full rounded-[4px] border border-border-strong bg-input px-2.5 text-xs text-foreground outline-none focus:border-accent"
             />
           </label>
 
@@ -224,7 +224,7 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
                   setSelectedPresetId('');
                   setErrorText('');
                 }}
-                className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+                className="h-8 w-full rounded-[4px] border border-border-strong bg-input px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
               />
             </label>
             <span className="pb-1.5 text-sm text-muted">×</span>
@@ -240,20 +240,20 @@ export function New2dMapModal({ onCreate }: New2dMapModalProps) {
                   setSelectedPresetId('');
                   setErrorText('');
                 }}
-                className="h-8 w-full rounded-md border border-border-strong bg-surface px-2.5 text-xs text-foreground outline-none focus:border-accent"
+                className="h-8 w-full rounded-[4px] border border-border-strong bg-input px-2.5 font-mono text-xs text-foreground outline-none focus:border-accent"
               />
             </label>
             <button
               type="button"
               onClick={handleCreate}
-              className="h-8 shrink-0 rounded-md bg-accent px-4 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
+              className="h-8 shrink-0 rounded-[4px] bg-accent px-4 text-xs font-semibold text-accent-foreground transition-colors hover:bg-accent-hover"
             >
               {t('common.create')}
             </button>
           </div>
 
           {errorText && (
-            <p className="rounded-md bg-danger-soft px-2.5 py-1.5 text-[11px] font-medium text-danger">
+            <p className="rounded-[4px] bg-danger-soft px-2.5 py-1.5 text-[11px] font-medium text-danger">
               {errorText}
             </p>
           )}

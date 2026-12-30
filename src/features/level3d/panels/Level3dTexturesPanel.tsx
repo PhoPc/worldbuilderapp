@@ -41,14 +41,14 @@ export const Level3dTexturesPanel = memo(function Level3dTexturesPanel() {
   return (
     <section className="space-y-2 border-t border-border pt-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.textures')}
         </h3>
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           aria-label={t('level3d.addTexture')}
-          className="flex h-6 items-center gap-1 rounded border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground transition-colors hover:bg-hover"
+          className="flex h-6 items-center gap-1 rounded-[4px] border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground transition-colors hover:bg-hover"
         >
           <Plus className="h-3 w-3" />
           <span>{t('level3d.addTexture')}</span>
@@ -72,7 +72,7 @@ export const Level3dTexturesPanel = memo(function Level3dTexturesPanel() {
               type="button"
               onClick={() => applyTextureToSelected(texture.id)}
               title={texture.name}
-              className={`flex flex-col items-center gap-1 rounded-md border p-1 transition-colors ${
+              className={`flex flex-col items-center gap-1 rounded-[4px] border p-1 transition-colors ${
                 isSelected
                   ? 'border-accent bg-accent-soft'
                   : 'border-border bg-surface hover:border-border-strong hover:bg-hover'

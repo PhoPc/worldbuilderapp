@@ -49,10 +49,10 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
   return (
     <section className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.inspector')}
         </h3>
-        <span className="truncate rounded bg-surface px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+        <span className="truncate rounded-[3px] border border-border bg-input px-1.5 py-0.5 text-[10px] font-medium text-foreground">
           {item.name}
         </span>
       </div>
@@ -72,7 +72,7 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
             }
             textBeforeRef.current = null;
           }}
-          className="w-full resize-none rounded border border-border-strong bg-surface px-2 py-1 text-xs text-foreground outline-none focus:border-accent"
+          className="w-full resize-none rounded-[4px] border border-border-strong bg-input px-2 py-1 text-xs text-foreground outline-none focus:border-accent"
         />
       </label>
 
@@ -143,8 +143,13 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
           </span>
           <div className="grid grid-cols-3 gap-1">
             {(['x', 'y', 'z'] as const).map((axis) => (
-              <label key={axis} className="flex items-center overflow-hidden rounded border border-border-strong bg-surface">
-                <span className="px-1 font-mono text-[9px] text-subtle uppercase">{axis}</span>
+              <label
+                key={axis}
+                className={`flex h-6 items-center overflow-hidden rounded-[4px] border border-border-strong border-l-2 bg-input focus-within:border-accent ${
+                  axis === 'x' ? 'border-l-axis-x' : axis === 'y' ? 'border-l-axis-y' : 'border-l-axis-z'
+                }`}
+              >
+                <span className={`px-1 font-mono text-[9px] font-bold uppercase ${axis === 'x' ? 'text-axis-x' : axis === 'y' ? 'text-axis-y' : 'text-axis-z'}`}>{axis}</span>
                 <input
                   type="number"
                   step={field === 'rotation' ? 5 : 0.1}
@@ -159,7 +164,7 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
                       vecBeforeRef.current = null;
                     }
                   }}
-                  className="h-6 min-w-0 flex-1 bg-transparent px-1 font-mono text-[10px] text-foreground outline-none"
+                  className="h-full min-w-0 flex-1 bg-transparent px-1 font-mono text-[10px] text-foreground outline-none"
                 />
               </label>
             ))}
@@ -179,7 +184,7 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
               const v = Math.max(12, Math.min(64, Number(e.target.value) || 28));
               commitTextChange(item.id, { fontSize: item.fontSize }, { fontSize: v });
             }}
-            className="h-7 w-full rounded border border-border-strong bg-surface px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
+            className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
           />
         </label>
         <div className="space-y-1">

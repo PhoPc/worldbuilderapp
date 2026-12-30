@@ -32,7 +32,7 @@ export const Map2dMorphSection = memo(function Map2dMorphSection() {
       <button
         type="button"
         onClick={() => setActiveTool('morph')}
-        className={`flex h-7 w-full items-center gap-1.5 rounded-md border px-2 text-xs font-semibold ${
+        className={`flex h-7 w-full items-center gap-1.5 rounded-[4px] border px-2 text-xs font-semibold ${
           activeTool === 'morph'
             ? 'border-accent bg-accent-soft text-foreground'
             : 'border-transparent text-foreground hover:bg-hover'

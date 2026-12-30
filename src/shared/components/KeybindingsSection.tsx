@@ -59,7 +59,7 @@ export function KeybindingsSection() {
             setCapturingId(null);
             resetKeybindings();
           }}
-          className="inline-flex h-7 shrink-0 items-center gap-1 rounded border border-border-strong bg-surface px-2 text-[11px] font-medium text-foreground hover:bg-hover"
+          className="inline-flex h-7 shrink-0 items-center gap-1 rounded-[4px] border border-border-strong bg-surface px-2 text-[11px] font-medium text-foreground hover:bg-hover"
         >
           <RotateCcw className="h-3 w-3" />
           <span>{t('keybindings.resetDefaults')}</span>
@@ -67,7 +67,7 @@ export function KeybindingsSection() {
       </div>
 
       {conflicts.size > 0 && (
-        <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-[11px] text-amber-600 dark:text-amber-300">
+        <div className="flex items-center gap-2 rounded-[4px] border border-accent/50 bg-accent-soft px-2.5 py-1.5 text-[11px] text-accent">
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>{t('keybindings.conflictWarning')}</span>
         </div>
@@ -76,7 +76,7 @@ export function KeybindingsSection() {
       <div className="wb-scroll max-h-[340px] space-y-3 overflow-y-auto pr-1">
         {groups.map((group) => (
           <div key={group.scope} className="space-y-1.5">
-            <h4 className="text-[10px] font-semibold tracking-wider text-muted uppercase">
+            <h4 className="wb-section-title">
               {group.title}
             </h4>
             <div className="grid grid-cols-1 gap-1 sm:grid-cols-2">
@@ -86,9 +86,9 @@ export function KeybindingsSection() {
                 return (
                   <div
                     key={meta.id}
-                    className={`flex items-center justify-between gap-2 rounded-md border px-2 py-1.5 ${
+                    className={`flex items-center justify-between gap-2 rounded-[4px] border px-2 py-1.5 ${
                       hasConflict
-                        ? 'border-amber-500/60 bg-amber-500/10'
+                        ? 'border-accent/70 bg-accent-soft'
                         : 'border-border bg-surface'
                     }`}
                   >
@@ -98,10 +98,10 @@ export function KeybindingsSection() {
                     <button
                       type="button"
                       onClick={() => setCapturingId(isCapturing ? null : meta.id)}
-                      className={`h-6 min-w-[74px] shrink-0 rounded border px-2 font-mono text-[10px] font-semibold whitespace-nowrap ${
+                      className={`h-6 min-w-[74px] shrink-0 rounded-[3px] border px-2 font-mono text-[10px] font-semibold whitespace-nowrap ${
                         isCapturing
                           ? 'border-accent bg-accent text-accent-foreground'
-                          : 'border-border-strong bg-panel text-foreground hover:border-accent'
+                          : 'border-border-strong bg-input text-foreground hover:border-accent'
                       }`}
                     >
                       {isCapturing ? t('keybindings.pressKey') : keybindings[meta.id]}

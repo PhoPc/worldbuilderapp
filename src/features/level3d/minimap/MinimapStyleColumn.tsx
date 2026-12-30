@@ -49,7 +49,7 @@ export function MinimapStyleColumn({ settings, onUpdate }: MinimapStyleColumnPro
   return (
     <div className="space-y-3 text-xs">
       <div className="space-y-1.5">
-        <span className="block text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <span className="block wb-section-title">
           {t('minimap.renderStyle')}
         </span>
         <div className="space-y-1">
@@ -58,7 +58,7 @@ export function MinimapStyleColumn({ settings, onUpdate }: MinimapStyleColumnPro
               key={item.id}
               type="button"
               onClick={() => handleStyleChange(item.id)}
-              className={`flex w-full flex-col items-start rounded-md border px-2.5 py-1.5 text-left transition-colors ${
+              className={`flex w-full flex-col items-start rounded-[4px] border px-2.5 py-1.5 text-left transition-colors ${
                 settings.renderStyle === item.id
                   ? 'border-accent bg-accent-soft'
                   : 'border-border bg-surface hover:border-border-strong hover:bg-hover'
@@ -72,7 +72,7 @@ export function MinimapStyleColumn({ settings, onUpdate }: MinimapStyleColumnPro
       </div>
 
       <div className="space-y-1.5 border-t border-border pt-2.5">
-        <span className="block text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <span className="block wb-section-title">
           {t('minimap.tagVisibility')}
         </span>
         <div className="space-y-1.5">
@@ -81,7 +81,7 @@ export function MinimapStyleColumn({ settings, onUpdate }: MinimapStyleColumnPro
             return (
               <div
                 key={tag}
-                className="flex items-center gap-1.5 rounded-md border border-border bg-surface px-2 py-1"
+                className="flex items-center gap-1.5 rounded-[4px] border border-border bg-surface px-2 py-1"
               >
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-1.5">
                   <input

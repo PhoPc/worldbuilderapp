@@ -39,8 +39,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-app p-6 text-foreground">
-        <div className="w-full max-w-md space-y-4 rounded-xl border border-border-strong bg-panel p-6 text-center shadow-xl">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-full bg-danger-soft text-danger">
+        <div className="w-full max-w-md space-y-4 rounded-[6px] border border-border-strong bg-panel p-6 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-[5px] border border-danger/30 bg-danger-soft text-danger">
             <AlertTriangle className="h-5 w-5" />
           </div>
           <div className="space-y-1">
@@ -58,14 +58,14 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
             <button
               type="button"
               onClick={this.handleReset}
-              className="h-8 rounded-md border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover"
+              className="h-8 rounded-[4px] border border-border-strong bg-surface px-3 text-xs font-medium text-foreground hover:bg-hover"
             >
               Try Again
             </button>
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
+              className="inline-flex h-8 items-center gap-1.5 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
             >
               <RotateCcw className="h-3.5 w-3.5" />
               <span>Reload App</span>

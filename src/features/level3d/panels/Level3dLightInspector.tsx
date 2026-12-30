@@ -16,6 +16,11 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
     y: 'text-axis-y',
     z: 'text-axis-z',
   };
+  const axisBorders: Record<keyof Vec3, string> = {
+    x: 'border-l-axis-x',
+    y: 'border-l-axis-y',
+    z: 'border-l-axis-z',
+  };
 
   const flicker: LightFlickerConfig = light.flicker ?? DEFAULT_LIGHT_FLICKER;
 
@@ -46,10 +51,10 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
   return (
     <section className="space-y-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('level3d.inspector')}
         </h3>
-        <span className="truncate rounded bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-foreground">
+        <span className="truncate rounded-[3px] border border-accent/40 bg-accent-soft px-1.5 py-0.5 text-[10px] font-medium text-foreground">
           {light.name}
         </span>
       </div>
@@ -61,7 +66,7 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
         </div>
         <div className="grid grid-cols-3 gap-1.5">
           {AXES.map((axis) => (
-            <label key={axis} className="flex h-7 items-center overflow-hidden rounded border border-border-strong bg-surface focus-within:border-accent">
+            <label key={axis} className={`flex h-7 items-center overflow-hidden rounded-[4px] border border-border-strong border-l-2 bg-input focus-within:border-accent ${axisBorders[axis]}`}>
               <span className={`w-4 shrink-0 text-center font-mono text-[10px] font-bold uppercase ${axisColors[axis]}`}>
                 {axis}
               </span>
@@ -86,7 +91,7 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
           </div>
           <div className="grid grid-cols-3 gap-1.5">
             {AXES.map((axis) => (
-              <label key={axis} className="flex h-7 items-center overflow-hidden rounded border border-border-strong bg-surface focus-within:border-accent">
+              <label key={axis} className={`flex h-7 items-center overflow-hidden rounded-[4px] border border-border-strong border-l-2 bg-input focus-within:border-accent ${axisBorders[axis]}`}>
                 <span className={`w-4 shrink-0 text-center font-mono text-[10px] font-bold uppercase ${axisColors[axis]}`}>
                   {axis}
                 </span>
@@ -107,7 +112,7 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
       <div className="grid grid-cols-2 gap-1.5">
         <div className="space-y-1">
           <span className="block text-[10px] text-muted">{t('level3d.lightColor')}</span>
-          <div className="flex h-7 items-center gap-1 rounded border border-border-strong bg-surface px-1">
+          <div className="flex h-7 items-center gap-1 rounded-[4px] border border-border-strong bg-input px-1">
             <input
               type="color"
               value={light.color}
@@ -131,7 +136,7 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
             value={light.intensity}
             onChange={(event) => updateLightLive(light.id, { intensity: Number(event.target.value) })}
             onBlur={(event) => commitField('intensity', Number(event.target.value))}
-            className="h-7 w-full rounded border border-border-strong bg-surface px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
+            className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
           />
         </label>
       </div>
@@ -163,7 +168,7 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
               step={2}
               value={light.angleDeg}
               onChange={(event) => updateLightLive(light.id, { angleDeg: Number(event.target.value) })}
-              className="h-7 w-full rounded border border-border-strong bg-surface px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
+              className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
             />
           </label>
           <label className="space-y-1">
@@ -175,30 +180,28 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
               step={0.05}
               value={light.penumbra}
               onChange={(event) => updateLightLive(light.id, { penumbra: Number(event.target.value) })}
-              className="h-7 w-full rounded border border-border-strong bg-surface px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
+              className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
             />
           </label>
         </div>
       )}
 
-      <label className="flex cursor-pointer items-center justify-between rounded-md border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground">
+      <label className="flex cursor-pointer items-center justify-between rounded-[4px] border border-border bg-surface px-2 py-1.5 text-[11px] text-foreground">
         <span>{t('level3d.castShadow')}</span>
         <input
           type="checkbox"
           checked={light.castShadow}
           onChange={(event) => commitField('castShadow', event.target.checked)}
-          className="h-3.5 w-3.5 accent-accent"
         />
       </label>
 
-      <div className="space-y-2 rounded-md border border-border bg-surface p-2">
+      <div className="space-y-2 rounded-[4px] border border-border bg-surface p-2">
         <label className="flex cursor-pointer items-center justify-between text-[11px] font-medium text-foreground">
           <span>{t('level3d.flickerEnabled')}</span>
           <input
             type="checkbox"
             checked={flicker.enabled}
             onChange={(event) => commitFlicker({ enabled: event.target.checked })}
-            className="h-3.5 w-3.5 accent-accent"
           />
         </label>
 

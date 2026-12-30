@@ -51,7 +51,7 @@ export const BrushTexturePanel = memo(function BrushTexturePanel() {
   return (
     <section className="space-y-2 border-t border-border pt-2.5">
       <div className="flex items-center justify-between gap-2">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('map2d.brushTexture')}
         </h3>
         <button
@@ -84,7 +84,7 @@ export const BrushTexturePanel = memo(function BrushTexturePanel() {
               type="button"
               onClick={() => handleSelectTexture(texture.id)}
               title={texture.name}
-              className={`flex flex-col items-center gap-1 rounded-md border p-1 transition-colors ${
+              className={`flex flex-col items-center gap-1 rounded-[4px] border p-1 transition-colors ${
                 isSelected
                   ? 'border-accent bg-accent-soft'
                   : 'border-border bg-surface hover:border-border-strong hover:bg-hover'
@@ -107,7 +107,7 @@ export const BrushTexturePanel = memo(function BrushTexturePanel() {
           onClick={openFilePicker}
           aria-label={t('map2d.addTexture')}
           title={t('map2d.addTexture')}
-          className="flex min-h-[58px] flex-col items-center justify-center rounded-md border border-dashed border-border-strong bg-surface p-1 text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-foreground"
+          className="flex min-h-[58px] flex-col items-center justify-center rounded-[4px] border border-dashed border-border-strong bg-surface p-1 text-muted transition-colors hover:border-accent hover:bg-accent-soft hover:text-foreground"
         >
           <Plus className="h-4 w-4" />
         </button>

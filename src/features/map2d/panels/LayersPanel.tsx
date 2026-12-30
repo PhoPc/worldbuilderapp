@@ -67,7 +67,7 @@ export const LayersPanel = memo(function LayersPanel() {
   return (
     <section className="space-y-2 border-t border-border pt-2.5">
       <div className="flex items-center justify-between gap-1.5">
-        <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+        <h3 className="wb-section-title">
           {t('map2d.layers')}
         </h3>
         <div className="flex items-center gap-1">

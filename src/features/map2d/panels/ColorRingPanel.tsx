@@ -239,10 +239,10 @@ export const ColorRingPanel = memo(function ColorRingPanel() {
 
   return (
     <section className="space-y-2">
-      <h3 className="text-[11px] font-semibold tracking-wider text-muted uppercase">
+      <h3 className="wb-section-title">
         {t('map2d.colorRing')}
       </h3>
-      <div className="flex flex-col items-center gap-2 rounded-lg border border-border bg-surface p-2.5">
+      <div className="flex flex-col items-center gap-2 rounded-[5px] border border-border bg-surface p-2.5">
         <canvas
           ref={canvasRef}
           onPointerDown={handlePointerDown}
