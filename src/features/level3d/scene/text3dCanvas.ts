@@ -38,6 +38,7 @@ export function buildText3dTexture(item: SceneText3d): Text3dTextureResult {
   const ctx = canvas.getContext('2d');
 
   if (ctx) {
+    const hasOutline = item.showOutline !== false && Boolean(item.outlineColor);
     ctx.clearRect(0, 0, canvasW, canvasH);
     if (item.showBackground) {
       const r = Math.min(18, canvasH * 0.22);
@@ -45,7 +46,7 @@ export function buildText3dTexture(item: SceneText3d): Text3dTextureResult {
       ctx.beginPath();
       ctx.roundRect(4, 4, canvasW - 8, canvasH - 8, r);
       ctx.fill();
-      if (item.outlineColor) {
+      if (hasOutline) {
         ctx.strokeStyle = item.outlineColor;
         ctx.lineWidth = Math.max(3, Math.round(fontPx * 0.08));
         ctx.stroke();
@@ -58,7 +59,7 @@ export function buildText3dTexture(item: SceneText3d): Text3dTextureResult {
     const startY = canvasH * 0.5 - ((lines.length - 1) * lineH) * 0.5;
     lines.forEach((line, idx) => {
       const y = startY + idx * lineH;
-      if (!item.showBackground && item.outlineColor) {
+      if (!item.showBackground && hasOutline) {
         ctx.strokeStyle = item.outlineColor;
         ctx.lineWidth = Math.max(4, Math.round(fontPx * 0.14));
         ctx.lineJoin = 'round';

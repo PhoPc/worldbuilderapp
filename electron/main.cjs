@@ -6,6 +6,7 @@ const isDev = !app.isPackaged;
 const DEV_URL = process.env.VITE_DEV_SERVER_URL || 'http://127.0.0.1:5173';
 const ALLOWED_EXTENSIONS = new Set(['wb2d', 'wb3d']);
 const MAX_FILE_BYTES = 250 * 1024 * 1024;
+const forceCloseIds = new Set();
 
 function isAllowedNavigation(urlString) {
   try {
@@ -60,6 +61,23 @@ function createMainWindow() {
     win.loadFile(path.join(__dirname, '..', 'dist', 'index.html'));
   }
 
+  win.webContents.on('will-prevent-unload', (event) => {
+    if (forceCloseIds.has(win.id)) {
+      event.preventDefault();
+    }
+  });
+
+  win.on('close', (event) => {
+    if (!forceCloseIds.has(win.id)) {
+      event.preventDefault();
+      win.webContents.send('window:close-requested');
+    }
+  });
+
+  win.on('closed', () => {
+    forceCloseIds.delete(win.id);
+  });
+
   win.on('maximize', () => win.webContents.send('window:maximized', true));
   win.on('unmaximize', () => win.webContents.send('window:maximized', false));
   return win;
@@ -82,6 +100,13 @@ ipcMain.handle('window:maximize', (event) => {
 
 ipcMain.handle('window:close', (event) => {
   BrowserWindow.fromWebContents(event.sender)?.close();
+});
+
+ipcMain.handle('window:forceClose', (event) => {
+  const win = BrowserWindow.fromWebContents(event.sender);
+  if (!win) return;
+  forceCloseIds.add(win.id);
+  win.close();
 });
 
 ipcMain.handle('window:isMaximized', (event) => {

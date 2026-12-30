@@ -25,7 +25,9 @@ export function WindowControls() {
       </button>
       <button
         type="button"
-        onClick={() => void api.closeWindow()}
+        onClick={() => {
+          window.dispatchEvent(new CustomEvent('wb:request-close'));
+        }}
         aria-label="Close"
         className="flex h-6 w-7 items-center justify-center rounded text-muted hover:bg-danger hover:text-white"
       >

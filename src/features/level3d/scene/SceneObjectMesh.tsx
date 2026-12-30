@@ -16,14 +16,20 @@ import {
   DEFAULT_TERRAIN_RESOLUTION,
   updateTerrainGeometryHeights,
 } from '../primitives/terrainMorphEngine';
+import {
+  applyTerrainPaintShader,
+  getOrCreateTerrainPaint,
+  syncTerrainPaintFromDataUrl,
+} from '../primitives/terrainPaintEngine';
 import { get3dTexture } from '../textures/texture3dRegistry';
 import type { PrimitiveKind, SceneObject3d } from '../types';
+import { disposeGeometryBvh } from './bvhSetup';
 
 interface SceneObjectMeshProps {
   object: SceneObject3d;
   isSelected: boolean;
   accentColor: string;
-  objectMapRef: React.MutableRefObject<Map<string, THREE.Object3D>>;
+  registerSceneNode: (id: string, node: THREE.Object3D | null) => void;
   onSelect: (id: string) => void;
 }
 
@@ -45,7 +51,7 @@ function PrimitiveSceneObject({
   kind,
   isSelected,
   accentColor,
-  objectMapRef,
+  registerSceneNode,
   onSelect,
 }: PrimitiveSceneObjectProps) {
   const morphActive = hasActiveMorph(object.morph);
@@ -69,6 +75,11 @@ function PrimitiveSceneObject({
     updateTerrainGeometryHeights(geometry, object.terrainHeights);
   }, [geometry, kind, object.terrainHeights]);
 
+  useEffect(() => {
+    if (kind !== 'terrain') return;
+    syncTerrainPaintFromDataUrl(object.id, object.terrainPaintDataUrl ?? null);
+  }, [kind, object.id, object.terrainPaintDataUrl]);
+
   const edgesGeometry = useMemo(() => {
     if (!isSelected || kind === 'terrain') return null;
     return new THREE.EdgesGeometry(geometry, 25);
@@ -76,20 +87,28 @@ function PrimitiveSceneObject({
 
   const material = useMemo(() => {
     const isFlatSurface = kind === 'floor' || kind === 'terrain';
-    return new THREE.MeshStandardMaterial({
+    const mat = new THREE.MeshStandardMaterial({
       color: DEFAULT_GREYBOX_COLOR,
       roughness: kind === 'terrain' ? 0.92 : 0.84,
       metalness: 0.04,
       side: isFlatSurface ? THREE.DoubleSide : THREE.FrontSide,
       polygonOffset: isFlatSurface,
-      polygonOffsetFactor: kind === 'floor' ? 1 : kind === 'terrain' ? 2 : 0,
-      polygonOffsetUnits: kind === 'floor' ? 1 : kind === 'terrain' ? 2 : 0,
+      polygonOffsetFactor: kind === 'floor' ? -2 : kind === 'terrain' ? -1 : 0,
+      polygonOffsetUnits: kind === 'floor' ? -2 : kind === 'terrain' ? -1 : 0,
     });
-  }, [kind]);
+    if (kind === 'terrain') {
+      const paintEntry = getOrCreateTerrainPaint(object.id);
+      applyTerrainPaintShader(mat, paintEntry.texture);
+    }
+    return mat;
+  }, [kind, object.id]);
 
   const outlineMaterial = useMemo(() => new THREE.LineBasicMaterial({ color: accentColor }), [accentColor]);
 
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => {
+    disposeGeometryBvh(geometry);
+    geometry.dispose();
+  }, [geometry]);
   useEffect(() => () => edgesGeometry?.dispose(), [edgesGeometry]);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => () => outlineMaterial.dispose(), [outlineMaterial]);
@@ -112,10 +131,7 @@ function PrimitiveSceneObject({
 
   return (
     <mesh
-      ref={(node) => {
-        if (node) objectMapRef.current.set(object.id, node);
-        else objectMapRef.current.delete(object.id);
-      }}
+      ref={(node) => registerSceneNode(object.id, node)}
       name={object.id}
       geometry={geometry}
       material={material}
@@ -134,7 +150,7 @@ function PrimitiveSceneObject({
       }}
     >
       {isSelected && edgesGeometry && (
-        <lineSegments geometry={edgesGeometry} material={outlineMaterial} scale={[1.004, 1.004, 1.004]} />
+        <lineSegments geometry={edgesGeometry} material={outlineMaterial} scale={[1.004, 1.004, 1.004]} raycast={() => null} />
       )}
     </mesh>
   );
@@ -144,7 +160,7 @@ function CustomSceneObject({
   object,
   isSelected,
   accentColor,
-  objectMapRef,
+  registerSceneNode,
   onSelect,
 }: SceneObjectMeshProps) {
   const assetMeta = getCustomAssetMeta(object.customAssetId);
@@ -155,7 +171,6 @@ function CustomSceneObject({
     [object.customAssetId],
   );
 
-  // Cache original shared materials per mesh so removing overrides restores them without disposing templates
   const originalMaterials = useMemo(() => {
     const map = new Map<THREE.Mesh, THREE.Material | THREE.Material[]>();
     instanceGroup?.traverse((child) => {
@@ -212,10 +227,7 @@ function CustomSceneObject({
 
   return (
     <group
-      ref={(node) => {
-        if (node) objectMapRef.current.set(object.id, node);
-        else objectMapRef.current.delete(object.id);
-      }}
+      ref={(node) => registerSceneNode(object.id, node)}
       name={object.id}
       position={[object.position.x, object.position.y, object.position.z]}
       rotation={[
@@ -235,6 +247,7 @@ function CustomSceneObject({
           geometry={edgesGeometry}
           material={outlineMaterial}
           position={[0, baseSize.y * 0.5, 0]}
+          raycast={() => null}
         />
       )}
     </group>

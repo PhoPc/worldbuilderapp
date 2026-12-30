@@ -1,11 +1,20 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Grid, OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
+import { OrbitControls, OrthographicCamera, PerspectiveCamera } from '@react-three/drei';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useLevel3dStore } from '../store/useLevel3dStore';
-import type { CameraViewPreset } from '../types';
+import type { CameraMode, CameraViewPreset } from '../types';
+import { AntiAliasedGrid } from './AntiAliasedGrid';
 import { computeEnvironmentLight } from './environmentMath';
+import {
+  attachPerspectiveDollyWheel,
+  collectSolidSceneObjects,
+  computeForwardTarget,
+  ensureMinTargetDistance,
+  GROUND_PLANE,
+  updatePerspectivePanSpeedFloor,
+} from './sceneCameraUtils';
 
 export interface ScenePalette {
   canvasBg: string;
@@ -30,46 +39,42 @@ interface SceneRigProps {
 }
 
 const PRESET_DIRECTIONS: Record<CameraViewPreset, THREE.Vector3> = {
-  top: new THREE.Vector3(0, 1, 0.001).normalize(),
-  bottom: new THREE.Vector3(0, -1, 0.001).normalize(),
-  front: new THREE.Vector3(0, 0.02, 1).normalize(),
-  back: new THREE.Vector3(0, 0.02, -1).normalize(),
-  left: new THREE.Vector3(-1, 0.02, 0).normalize(),
-  right: new THREE.Vector3(1, 0.02, 0).normalize(),
+  top: new THREE.Vector3(0, 1, 0.001).normalize(), bottom: new THREE.Vector3(0, -1, 0.001).normalize(),
+  front: new THREE.Vector3(0, 0.02, 1).normalize(), back: new THREE.Vector3(0, 0.02, -1).normalize(),
+  left: new THREE.Vector3(-1, 0.02, 0).normalize(), right: new THREE.Vector3(1, 0.02, 0).normalize(),
   iso: new THREE.Vector3(1, 0.85, 1).normalize(),
 };
-
-const GROUND_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
-
-interface AnimationGoal {
-  position: THREE.Vector3;
-  target: THREE.Vector3;
-  orthoZoom?: number;
-}
+interface AnimationGoal { position: THREE.Vector3; target: THREE.Vector3; orthoZoom?: number; }
 
 export function SceneRig({
-  palette,
-  orbitRef,
-  raycastRef,
-  objectMapRef,
-  pegmanHoverPoint,
-  onCameraBasisChange,
+  palette, orbitRef, raycastRef, objectMapRef, pegmanHoverPoint, onCameraBasisChange,
 }: SceneRigProps) {
   const { camera, gl, size } = useThree();
   const cameraMode = useLevel3dStore((state) => state.cameraMode);
   const gridVisible = useLevel3dStore((state) => state.gridVisible);
   const cameraRequest = useLevel3dStore((state) => state.cameraRequest);
   const environment = useLevel3dStore((state) => state.environment);
-  const objectCount = useLevel3dStore((state) => state.objects.length);
-
-  const gridRef = useRef<THREE.Mesh | null>(null);
+  const objects = useLevel3dStore((state) => state.objects);
+  const lights = useLevel3dStore((state) => state.lights);
   const animGoalRef = useRef<AnimationGoal | null>(null);
   const lastQuatRef = useRef<THREE.Quaternion>(new THREE.Quaternion());
   const savedTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0.5, 0));
+  const savedOrthoZoomRef = useRef<number>(34);
   const hasInitializedRef = useRef(false);
-
+  const prevCameraModeRef = useRef<CameraMode>('perspective');
+  const prevCameraRef = useRef<THREE.Camera>(camera);
   const envComputed = useMemo(() => computeEnvironmentLight(environment), [environment]);
   const isOrbitMode = cameraMode === 'perspective' || cameraMode === 'orthographic';
+  const hasActiveFlicker = useMemo(() => lights.some((l) => Boolean(l.flicker?.enabled)), [lights]);
+  useEffect(() => {
+    if (hasActiveFlicker) {
+      gl.shadowMap.autoUpdate = true; gl.shadowMap.needsUpdate = true;
+      return () => { gl.shadowMap.autoUpdate = true; };
+    }
+    gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true;
+    const raf = window.requestAnimationFrame(() => { gl.shadowMap.needsUpdate = true; });
+    return () => { window.cancelAnimationFrame(raf); gl.shadowMap.autoUpdate = true; };
+  }, [environment, gl, hasActiveFlicker, lights, objects]);
 
   useEffect(() => {
     const makeRaycaster = (clientX: number, clientY: number) => {
@@ -87,7 +92,8 @@ export function SceneRig({
       },
       raycastSurface: (cx, cy) => {
         const rc = makeRaycaster(cx, cy); if (!rc) return null;
-        const firstHit = rc.intersectObjects(Array.from(objectMapRef.current.values()), true).find((h) => h.object.type === 'Mesh');
+        const solids = collectSolidSceneObjects(objectMapRef.current, useLevel3dStore.getState().objects);
+        const firstHit = rc.intersectObjects(solids, true).find((h) => h.object.type === 'Mesh');
         if (firstHit) return firstHit.point.clone();
         const hit = new THREE.Vector3();
         return rc.ray.intersectPlane(GROUND_PLANE, hit) ? hit : null;
@@ -95,51 +101,72 @@ export function SceneRig({
       getOrbitTarget: () => savedTargetRef.current.clone(),
     };
     return () => { raycastRef.current = null; };
-  }, [camera, gl, objectCount, objectMapRef, raycastRef]);
+  }, [camera, gl, objectMapRef, objects.length, raycastRef]);
 
   useEffect(() => {
-    const gridMesh = gridRef.current;
-    if (!gridMesh) return;
-    const mat = gridMesh.material;
-    if (mat instanceof THREE.Material) {
-      mat.polygonOffset = true;
-      mat.polygonOffsetFactor = 4;
-      mat.polygonOffsetUnits = 4;
-      mat.needsUpdate = true;
-    }
-  }, [gridVisible]);
+    return attachPerspectiveDollyWheel(gl.domElement, camera, orbitRef, savedTargetRef, cameraMode === 'perspective');
+  }, [camera, cameraMode, gl, orbitRef]);
 
   useEffect(() => {
+    const prevMode = prevCameraModeRef.current;
+    const prevCam = prevCameraRef.current;
+    prevCameraModeRef.current = cameraMode;
+    prevCameraRef.current = camera;
     if (cameraMode === 'walk') return;
+
     const alignCamera = () => {
       const orbit = orbitRef.current;
-      const target = savedTargetRef.current.clone();
+      const currentObjects = useLevel3dStore.getState().objects;
 
       if (!hasInitializedRef.current) {
         hasInitializedRef.current = true;
         camera.position.set(12, 10, 12);
         camera.up.set(0, 1, 0);
-        camera.lookAt(target);
-        if (orbit) { orbit.target.copy(target); orbit.update(); }
+        camera.lookAt(savedTargetRef.current);
+        if (orbit) { orbit.target.copy(savedTargetRef.current); orbit.update(); }
         onCameraBasisChange(camera.quaternion);
         return;
       }
 
-      if (cameraMode === 'orthographic') {
+      if (cameraMode === 'perspective') {
+        if (prevMode === 'free' || prevMode === 'walk') {
+          camera.position.copy(prevCam.position);
+          camera.quaternion.copy(prevCam.quaternion);
+          camera.up.set(0, 1, 0);
+          const nextTarget = computeForwardTarget(camera, objectMapRef.current, currentObjects);
+          savedTargetRef.current.copy(nextTarget);
+          if (orbit) { orbit.target.copy(nextTarget); orbit.update(); }
+        } else if (prevMode === 'orthographic') {
+          const target = savedTargetRef.current.clone();
+          const dist = Math.max(12, Math.min(120, 480 / Math.max(savedOrthoZoomRef.current, 2)));
+          camera.position.copy(target).addScaledVector(PRESET_DIRECTIONS.iso, dist);
+          camera.up.set(0, 1, 0);
+          camera.lookAt(target);
+          const validTarget = ensureMinTargetDistance(camera, target);
+          savedTargetRef.current.copy(validTarget);
+          if (orbit) { orbit.target.copy(validTarget); orbit.update(); }
+        }
+      } else if (cameraMode === 'orthographic') {
+        if (prevMode === 'free' || prevMode === 'walk') {
+          savedTargetRef.current.copy(computeForwardTarget(prevCam, objectMapRef.current, currentObjects));
+        }
+        const target = savedTargetRef.current.clone();
         camera.position.set(target.x, target.y + 80, target.z + 0.001);
         camera.up.set(0, 1, 0);
         camera.lookAt(target);
         if (camera instanceof THREE.OrthographicCamera) {
           camera.zoom = Math.max(12, Math.min(48, Math.min(size.width, size.height) / 22));
+          savedOrthoZoomRef.current = camera.zoom;
           camera.updateProjectionMatrix();
         }
-      } else if (cameraMode === 'perspective') {
-        camera.position.copy(target).addScaledVector(PRESET_DIRECTIONS.iso, 16);
+        if (orbit) { orbit.target.copy(target); orbit.update(); }
+      } else if (cameraMode === 'free' && prevMode === 'orthographic') {
+        const target = savedTargetRef.current.clone();
+        camera.position.copy(target).addScaledVector(PRESET_DIRECTIONS.iso, 14);
         camera.up.set(0, 1, 0);
         camera.lookAt(target);
       }
 
-      if (orbit) { orbit.target.copy(target); orbit.update(); }
       animGoalRef.current = null;
       onCameraBasisChange(camera.quaternion);
     };
@@ -147,14 +174,15 @@ export function SceneRig({
     alignCamera();
     const raf = window.requestAnimationFrame(alignCamera);
     return () => window.cancelAnimationFrame(raf);
-  }, [camera, cameraMode, onCameraBasisChange, orbitRef, size.height, size.width]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [camera, cameraMode]);
 
   useEffect(() => {
-    if (!cameraRequest || !isOrbitMode) return;
+    if (!cameraRequest || cameraMode === 'walk') return;
     const orbit = orbitRef.current;
-    const target = orbit ? orbit.target.clone() : savedTargetRef.current.clone();
+    const target = orbit && isOrbitMode ? orbit.target.clone() : savedTargetRef.current.clone();
 
-    if (cameraRequest.kind === 'preset') {
+    if (cameraRequest.kind === 'preset' && isOrbitMode) {
       const dir = PRESET_DIRECTIONS[cameraRequest.preset];
       const currentDist = Math.max(8, camera.position.distanceTo(target));
       const dist = cameraMode === 'orthographic' ? 80 : Math.min(180, Math.max(12, currentDist));
@@ -162,24 +190,39 @@ export function SceneRig({
       return;
     }
 
-    const focusTarget = new THREE.Vector3(cameraRequest.target.x, cameraRequest.target.y, cameraRequest.target.z);
-    const radius = Math.max(0.75, cameraRequest.radius);
-    if (cameraMode === 'orthographic') {
-      const fitZoom = Math.min(size.width, size.height) / (radius * 4.2);
-      animGoalRef.current = {
-        position: new THREE.Vector3(focusTarget.x, focusTarget.y + 80, focusTarget.z + 0.001),
-        target: focusTarget, orthoZoom: Math.max(2, Math.min(200, fitZoom)),
-      };
-    } else {
-      const currentDir = camera.position.clone().sub(target);
-      const dir = currentDir.lengthSq() > 0.01 ? currentDir.normalize() : PRESET_DIRECTIONS.iso;
-      animGoalRef.current = { position: focusTarget.clone().addScaledVector(dir, Math.max(3.5, radius * 3.4)), target: focusTarget };
+    if (cameraRequest.kind === 'focus') {
+      const focusTarget = new THREE.Vector3(cameraRequest.target.x, cameraRequest.target.y, cameraRequest.target.z);
+      const radius = Math.max(0.75, cameraRequest.radius);
+      if (cameraMode === 'orthographic') {
+        const fitZoom = Math.min(size.width, size.height) / (radius * 4.2);
+        animGoalRef.current = {
+          position: new THREE.Vector3(focusTarget.x, focusTarget.y + 80, focusTarget.z + 0.001),
+          target: focusTarget, orthoZoom: Math.max(2, Math.min(200, fitZoom)),
+        };
+      } else if (cameraMode === 'free') {
+        const currentDir = camera.position.clone().sub(focusTarget);
+        const dir = currentDir.lengthSq() > 0.01 ? currentDir.normalize() : PRESET_DIRECTIONS.iso;
+        camera.position.copy(focusTarget).addScaledVector(dir, Math.max(3.5, radius * 3.4));
+        camera.lookAt(focusTarget);
+        savedTargetRef.current.copy(focusTarget);
+        onCameraBasisChange(camera.quaternion);
+      } else {
+        const currentDir = camera.position.clone().sub(target);
+        const dir = currentDir.lengthSq() > 0.01 ? currentDir.normalize() : PRESET_DIRECTIONS.iso;
+        animGoalRef.current = { position: focusTarget.clone().addScaledVector(dir, Math.max(3.5, radius * 3.4)), target: focusTarget };
+      }
     }
-  }, [camera, cameraMode, cameraRequest, isOrbitMode, orbitRef, size.height, size.width]);
+  }, [camera, cameraMode, cameraRequest, isOrbitMode, onCameraBasisChange, orbitRef, size.height, size.width]);
 
   useFrame((_, delta) => {
     const orbit = orbitRef.current;
-    if (isOrbitMode && orbit) savedTargetRef.current.copy(orbit.target);
+    if (isOrbitMode && orbit) {
+      savedTargetRef.current.copy(orbit.target);
+      if (cameraMode === 'perspective') updatePerspectivePanSpeedFloor(camera, orbit);
+    }
+    if (cameraMode === 'orthographic' && camera instanceof THREE.OrthographicCamera) {
+      savedOrthoZoomRef.current = camera.zoom;
+    }
 
     const goal = animGoalRef.current;
     if (goal && orbit && isOrbitMode) {
@@ -209,80 +252,38 @@ export function SceneRig({
   return (
     <>
       <color attach="background" args={[envComputed.skyColor]} />
-
-      <PerspectiveCamera
-        makeDefault={cameraMode !== 'orthographic'}
-        fov={cameraMode === 'walk' ? 68 : 48}
-        near={0.15}
-        far={2000}
-        position={[12, 10, 12]}
-      />
-      <OrthographicCamera
-        makeDefault={cameraMode === 'orthographic'}
-        near={-2000}
-        far={4000}
-        zoom={34}
-        position={[0, 80, 0.001]}
-      />
+      <PerspectiveCamera makeDefault={cameraMode !== 'orthographic'} fov={cameraMode === 'walk' ? 68 : 48} near={0.25} far={1500} position={[12, 10, 12]} />
+      <OrthographicCamera makeDefault={cameraMode === 'orthographic'} near={-2000} far={4000} zoom={34} position={[0, 80, 0.001]} />
 
       {isOrbitMode && (
-        <OrbitControls
-          key={cameraMode}
-          ref={orbitRef}
-          makeDefault
-          enableDamping
-          dampingFactor={0.08}
-          maxDistance={400}
-          minDistance={1.5}
-          minZoom={1.5}
-          maxZoom={250}
-          onStart={() => { animGoalRef.current = null; }}
-        />
+        <OrbitControls key={cameraMode} ref={orbitRef} makeDefault enableDamping dampingFactor={0.08} screenSpacePanning maxDistance={400} minDistance={1.0} minZoom={1.5} maxZoom={250} onStart={() => { animGoalRef.current = null; }} />
       )}
 
       <hemisphereLight args={[envComputed.hemiSkyColor, envComputed.hemiGroundColor, envComputed.hemiIntensity]} />
       <directionalLight
-        position={envComputed.sunPosition}
-        color={envComputed.sunColor}
-        intensity={envComputed.sunIntensity}
-        castShadow={environment.shadowsEnabled && !envComputed.isNight}
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-48}
-        shadow-camera-right={48}
-        shadow-camera-top={48}
-        shadow-camera-bottom={-48}
-        shadow-camera-near={1}
-        shadow-camera-far={140}
-        shadow-bias={-0.0004}
-        shadow-normalBias={0.04}
+        position={envComputed.sunPosition} color={envComputed.sunColor} intensity={envComputed.sunIntensity}
+        castShadow={environment.shadowsEnabled && !envComputed.isNight} shadow-mapSize={[2048, 2048]}
+        shadow-camera-left={-48} shadow-camera-right={48} shadow-camera-top={48} shadow-camera-bottom={-48}
+        shadow-camera-near={1} shadow-camera-far={140} shadow-bias={-0.0004} shadow-normalBias={0.04}
       />
       {!envComputed.isNight && <directionalLight position={[-14, 10, -16]} intensity={0.28} color="#cbd5e1" />}
 
       {gridVisible && (
-        <Grid
-          ref={gridRef}
-          position={[0, -0.02, 0]}
-          renderOrder={-1}
-          args={[200, 200]}
-          cellSize={1}
-          cellThickness={0.7}
+        <AntiAliasedGrid
           cellColor={envComputed.isNight ? '#334155' : palette.gridCell}
-          sectionSize={5}
-          sectionThickness={1.25}
           sectionColor={envComputed.isNight ? '#475569' : palette.gridSection}
+          isOrtho={cameraMode === 'orthographic'}
           fadeDistance={cameraMode === 'orthographic' ? 400 : 140}
-          fadeStrength={1.5}
-          infiniteGrid
         />
       )}
 
       {pegmanHoverPoint && (
         <group position={[pegmanHoverPoint.x, pegmanHoverPoint.y + 0.04, pegmanHoverPoint.z]}>
-          <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
             <ringGeometry args={[0.35, 0.55, 28]} />
             <meshBasicMaterial color={palette.accent} side={THREE.DoubleSide} />
           </mesh>
-          <mesh position={[0, 0.85, 0]}>
+          <mesh position={[0, 0.85, 0]} raycast={() => null}>
             <cylinderGeometry args={[0.04, 0.04, 1.7, 10]} />
             <meshBasicMaterial color={palette.accent} transparent opacity={0.75} />
           </mesh>

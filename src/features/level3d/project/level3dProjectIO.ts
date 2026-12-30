@@ -18,6 +18,7 @@ import {
   type ArchiveEntry,
   type ProjectManifestBase,
 } from '../../../shared/storage/projectArchive';
+import { disposeAllTerrainPaints } from '../primitives/terrainPaintEngine';
 import { DEFAULT_ENVIRONMENT_LIGHTING } from '../scene/environmentMath';
 import {
   disposeAllCustom3dFonts,
@@ -46,6 +47,7 @@ interface Level3dManifest extends ProjectManifestBase {
   customTextures: Array<{ id: string; name: string }>;
   customFonts?: Array<{ id: string; label: string; family: string; fileName: string; ext: 'ttf' | 'otf' | 'woff2' }>;
   customAssets: Array<{ id: string; name: string; format: 'glb' | 'gltf' | 'obj'; hasThumb: boolean }>;
+  terrainPaintIds?: string[];
 }
 
 async function dataUrlToBlob(url: string): Promise<Blob | null> {
@@ -114,13 +116,30 @@ export async function serializeLevel3dProject(): Promise<{
     });
   }
 
+  const terrainPaintIds: string[] = [];
+  const cleanObjects = s.objects.map((obj) => {
+    if (obj.kind === 'terrain' && obj.terrainPaintDataUrl) {
+      terrainPaintIds.push(obj.id);
+      return { ...obj, terrainPaintDataUrl: null };
+    }
+    return obj;
+  });
+  for (const obj of s.objects) {
+    if (obj.kind === 'terrain' && obj.terrainPaintDataUrl) {
+      const paintBlob = await dataUrlToBlob(obj.terrainPaintDataUrl);
+      if (paintBlob) {
+        entries.push({ path: `assets/terrain/${obj.id}.paint.png`, data: paintBlob });
+      }
+    }
+  }
+
   const manifest: Level3dManifest = {
     schemaVersion: PROJECT_SCHEMA_VERSION,
     projectType: 'level3d',
     projectId: s.projectId,
     projectName: s.projectName,
     savedAt: new Date().toISOString(),
-    objects: s.objects,
+    objects: cleanObjects,
     lights: s.lights,
     texts: s.texts,
     environment: s.environment,
@@ -130,6 +149,7 @@ export async function serializeLevel3dProject(): Promise<{
     customTextures,
     customFonts,
     customAssets,
+    terrainPaintIds,
   };
 
   const blob = await createProjectZip(manifest, entries);
@@ -145,6 +165,7 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
   disposeAllCustom3dTextures();
   disposeAllCustom3dFonts();
   disposeAllCustomAssets();
+  disposeAllTerrainPaints();
 
   const restoredFonts = [...getBuiltIn3dFonts()];
   for (const meta of manifest.customFonts ?? []) {
@@ -179,12 +200,30 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
     );
   }
 
+  const restoredObjects: SceneObject3d[] = [];
+  for (const obj of manifest.objects ?? []) {
+    if (obj.kind === 'terrain' && (manifest.terrainPaintIds ?? []).includes(obj.id)) {
+      const paintBlob = await readZipBlob(zip, `assets/terrain/${obj.id}.paint.png`);
+      if (paintBlob) {
+        restoredObjects.push({ ...obj, terrainPaintDataUrl: await blobToDataUrl(paintBlob) });
+        continue;
+      }
+    }
+    restoredObjects.push(obj);
+  }
+
+  const restoredTexts = (manifest.texts ?? []).map((tx) => ({
+    ...tx,
+    showOnMinimap: tx.showOnMinimap ?? true,
+    showOutline: tx.showOutline ?? true,
+  }));
+
   useLevel3dStore.getState().hydrateProject({
     projectId: manifest.projectId,
     projectName: manifest.projectName,
-    objects: manifest.objects ?? [],
+    objects: restoredObjects,
     lights: manifest.lights ?? [],
-    texts: manifest.texts ?? [],
+    texts: restoredTexts,
     environment: manifest.environment ?? { ...DEFAULT_ENVIRONMENT_LIGHTING },
     textures: restoredTextures,
     fonts: restoredFonts,

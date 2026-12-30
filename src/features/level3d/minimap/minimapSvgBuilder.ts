@@ -1,6 +1,6 @@
 import { getCustomAssetMeta } from '../customAssets/customAssetRegistry';
 import { clampScale3d } from '../primitives/primitiveGeometry';
-import type { SceneObject3d } from '../types';
+import type { SceneObject3d, SceneText3d } from '../types';
 import { MINIMAP_TAG_ORDER, type MinimapBounds, type MinimapSettings } from './minimapTypes';
 
 export interface MinimapProjection {
@@ -175,6 +175,7 @@ export function buildMinimapSvg(
   bounds: MinimapBounds,
   settings: MinimapSettings,
   proj: MinimapProjection,
+  texts: readonly SceneText3d[] = [],
 ): string {
   const isMask = settings.renderStyle === 'mask';
   const bgFill = isMask ? '#ffffff' : settings.bgColor;
@@ -248,6 +249,27 @@ export function buildMinimapSvg(
     );
   }
   lines.push('</g>');
+  const visibleTexts = texts.filter(
+    (item) =>
+      item.showOnMinimap !== false &&
+      (!settings.sliceEnabled || (item.position.y >= settings.minY && item.position.y <= settings.maxY)),
+  );
+  if (visibleTexts.length > 0) {
+    lines.push('<g id="scene-texts">');
+    for (const item of visibleTexts) {
+      const pt = projectWorldXZ(item.position.x, item.position.z, proj);
+      const pxSize = Math.max(10, Math.round(item.fontSize * 0.55 * clampScale3d(item.scale.x)));
+      const label = escapeXml(item.text.split(/\r?\n/)[0] ?? item.name);
+      const strokeAttr =
+        item.showOutline !== false && item.outlineColor
+          ? ` stroke="${escapeXml(item.outlineColor)}" stroke-width="2" paint-order="stroke"`
+          : '';
+      lines.push(
+        `<text x="${pt.x.toFixed(1)}" y="${pt.y.toFixed(1)}" fill="${escapeXml(item.color)}" font-size="${pxSize}" font-weight="${item.fontWeight === 'normal' ? '400' : '700'}" text-anchor="middle" dominant-baseline="central"${strokeAttr}>${label}</text>`,
+      );
+    }
+    lines.push('</g>');
+  }
   lines.push('</svg>');
   return lines.join('\n');
 }

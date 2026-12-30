@@ -4,8 +4,9 @@ import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
 import { beginStroke, cancelActiveStroke, continueStroke, endStroke, isStrokeActive } from './brushEngine';
 import { executeBucketFill, executeLassoFill } from './fillEngine';
-import { beginMorphStroke, cancelActiveMorphStroke, continueMorphStroke, endMorphStroke, isMorphStrokeActive } from './morphEngine';
+import { beginMorphStroke, cancelActiveMorphStroke, endMorphStroke, isMorphStrokeActive } from './morphEngine';
 import { clampRectToBounds, polygonBounds, rectFromPoints } from './selectionGeometry';
+import { useMorphRafQueue } from './useMorphRafQueue';
 import {
   computeRotatedTopLeft,
   findSelectableNodeIdsInPolygon,
@@ -40,6 +41,7 @@ export function useViewportPointer({
   const showToast = useAppStore((state) => state.showToast);
 
   const activeStrokeLayerIdRef = useRef<string | null>(null);
+  const { queueMorphPoint, flushMorphNow, cancelMorphQueue } = useMorphRafQueue(rasterLayerRefs, activeStrokeLayerIdRef);
   const panDragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null);
   const marqueeRef = useRef<{ start: CanvasPoint; current: CanvasPoint; shiftKey: boolean; mode: 'multiSelect' | 'square' } | null>(null);
   const polygonRef = useRef<{ points: CanvasPoint[]; mode: 'lasso' | 'lassoFill' } | null>(null);
@@ -126,6 +128,7 @@ export function useViewportPointer({
       if (patch) commitRasterStroke(patch.layerId, patch.rect, patch.before, patch.after);
     }
     if (isMorphStrokeActive()) {
+      flushMorphNow();
       const patch = endMorphStroke();
       const layerId = activeStrokeLayerIdRef.current;
       activeStrokeLayerIdRef.current = null;
@@ -174,15 +177,15 @@ export function useViewportPointer({
         }
       }
     }
-  }, [commitRasterStroke, rasterLayerRefs, resolveForTool, setActiveAreaSelection, setDraftPolygon, setDraftRect, setSelectedNodeIds]);
+  }, [commitRasterStroke, flushMorphNow, rasterLayerRefs, resolveForTool, setActiveAreaSelection, setDraftPolygon, setDraftRect, setSelectedNodeIds]);
 
   useEffect(() => {
     const onUp = () => { panDragRef.current = null; finishInteraction(); };
-    const onBlur = () => { panDragRef.current = null; marqueeRef.current = null; polygonRef.current = null; setDraftRect(null); setDraftPolygon(null); cancelActiveStroke(); cancelActiveMorphStroke(); };
+    const onBlur = () => { panDragRef.current = null; marqueeRef.current = null; polygonRef.current = null; setDraftRect(null); setDraftPolygon(null); cancelMorphQueue(); cancelActiveStroke(); cancelActiveMorphStroke(); };
     window.addEventListener('pointerup', onUp);
     window.addEventListener('blur', onBlur);
     return () => { window.removeEventListener('pointerup', onUp); window.removeEventListener('blur', onBlur); };
-  }, [finishInteraction, setDraftPolygon, setDraftRect]);
+  }, [cancelMorphQueue, finishInteraction, setDraftPolygon, setDraftRect]);
 
   const handlePointerDown = (event: Konva.KonvaEventObject<PointerEvent>) => {
     const stage = stageRef.current;
@@ -280,9 +283,7 @@ export function useViewportPointer({
       const layerId = activeStrokeLayerIdRef.current;
       if (layerId) rasterLayerRefs.current.get(layerId)?.batchDraw();
     } else if (isMorphStrokeActive()) {
-      continueMorphStroke(mapPt);
-      const layerId = activeStrokeLayerIdRef.current;
-      if (layerId) rasterLayerRefs.current.get(layerId)?.batchDraw();
+      queueMorphPoint(mapPt);
     }
   };
 

@@ -4,6 +4,7 @@ import { useTranslation } from '../i18n';
 
 interface UnsavedChangesModalProps {
   isOpen: boolean;
+  mode?: 'navigate' | 'exit';
   onSaveAndContinue: () => void;
   onDiscard: () => void;
   onCancel: () => void;
@@ -11,11 +12,13 @@ interface UnsavedChangesModalProps {
 
 export function UnsavedChangesModal({
   isOpen,
+  mode = 'navigate',
   onSaveAndContinue,
   onDiscard,
   onCancel,
 }: UnsavedChangesModalProps) {
   const { t } = useTranslation();
+  const isExit = mode === 'exit';
 
   return (
     <Modal
@@ -27,7 +30,9 @@ export function UnsavedChangesModal({
       <div className="space-y-4">
         <div className="flex items-start gap-3 text-xs text-muted">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-500" />
-          <p className="leading-relaxed text-foreground">{t('project.unsavedBody')}</p>
+          <p className="leading-relaxed text-foreground">
+            {t(isExit ? 'project.unsavedExitBody' : 'project.unsavedBody')}
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
@@ -43,14 +48,14 @@ export function UnsavedChangesModal({
             onClick={onDiscard}
             className="h-8 rounded-md border border-danger/40 bg-danger-soft px-3 text-xs font-medium text-danger hover:bg-danger hover:text-white"
           >
-            {t('project.discardChanges')}
+            {t(isExit ? 'project.exitWithoutSaving' : 'project.discardChanges')}
           </button>
           <button
             type="button"
             onClick={onSaveAndContinue}
             className="h-8 rounded-md bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
           >
-            {t('project.saveAndContinue')}
+            {t(isExit ? 'project.saveAndExit' : 'project.saveAndContinue')}
           </button>
         </div>
       </div>

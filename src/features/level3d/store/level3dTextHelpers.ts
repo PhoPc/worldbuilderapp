@@ -18,6 +18,7 @@ export function createDefaultTextLabel(id: string, name: string, index: number):
     bgColor: '#0f172a',
     showBackground: true,
     outlineColor: '#38bdf8',
+    showOutline: true,
     orientation: 'billboard',
     showOnMinimap: true,
     showInWalk: true,

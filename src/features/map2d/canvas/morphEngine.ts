@@ -19,66 +19,44 @@ export interface CompletedMorphPatch {
 interface ActiveMorphState {
   options: MorphStrokeOptions;
   targetCtx: CanvasRenderingContext2D;
+  width: number;
+  height: number;
+  workImageData: ImageData;
+  workBuf: Uint8ClampedArray;
+  baseBuf: Uint8ClampedArray;
   lastPoint: CanvasPoint;
   dirtyMinX: number;
   dirtyMinY: number;
   dirtyMaxX: number;
   dirtyMaxY: number;
+  frameMinX: number;
+  frameMinY: number;
+  frameMaxX: number;
+  frameMaxY: number;
 }
 
-let baseCanvas: HTMLCanvasElement | null = null;
+let scratchBuf = new Uint8ClampedArray(0);
 let activeMorph: ActiveMorphState | null = null;
 
-function ensureBaseCanvas(width: number, height: number): HTMLCanvasElement {
-  if (!baseCanvas) baseCanvas = document.createElement('canvas');
-  if (baseCanvas.width !== width || baseCanvas.height !== height) {
-    baseCanvas.width = width;
-    baseCanvas.height = height;
+function ensureScratchCapacity(bytes: number): Uint8ClampedArray {
+  if (scratchBuf.length < bytes) {
+    scratchBuf = new Uint8ClampedArray(bytes);
   }
-  return baseCanvas;
+  return scratchBuf;
 }
 
-function sampleBilinear(
-  data: Uint8ClampedArray,
-  w: number,
-  h: number,
-  fx: number,
-  fy: number,
-  out: [number, number, number, number],
-): void {
-  if (fx < 0 || fy < 0 || fx > w - 1 || fy > h - 1) {
-    const cx = Math.max(0, Math.min(w - 1, Math.round(fx)));
-    const cy = Math.max(0, Math.min(h - 1, Math.round(fy)));
-    const i = (cy * w + cx) * 4;
-    out[0] = data[i] ?? 0;
-    out[1] = data[i + 1] ?? 0;
-    out[2] = data[i + 2] ?? 0;
-    out[3] = data[i + 3] ?? 0;
-    return;
+function sliceRegionImageData(
+  source: Uint8ClampedArray,
+  canvasWidth: number,
+  rect: DirtyRect,
+): ImageData {
+  const out = new Uint8ClampedArray(rect.width * rect.height * 4);
+  const rowBytes = rect.width * 4;
+  for (let row = 0; row < rect.height; row += 1) {
+    const srcStart = ((rect.y + row) * canvasWidth + rect.x) * 4;
+    out.set(source.subarray(srcStart, srcStart + rowBytes), row * rowBytes);
   }
-  const x0 = Math.floor(fx);
-  const y0 = Math.floor(fy);
-  const x1 = Math.min(w - 1, x0 + 1);
-  const y1 = Math.min(h - 1, y0 + 1);
-  const tx = fx - x0;
-  const ty = fy - y0;
-  const itx = 1 - tx;
-  const ity = 1 - ty;
-
-  const i00 = (y0 * w + x0) * 4;
-  const i10 = (y0 * w + x1) * 4;
-  const i01 = (y1 * w + x0) * 4;
-  const i11 = (y1 * w + x1) * 4;
-
-  for (let c = 0; c < 4; c += 1) {
-    const v00 = data[i00 + c] ?? 0;
-    const v10 = data[i10 + c] ?? 0;
-    const v01 = data[i01 + c] ?? 0;
-    const v11 = data[i11 + c] ?? 0;
-    const top = v00 * itx + v10 * tx;
-    const bot = v01 * itx + v11 * tx;
-    out[c] = top * ity + bot * ty;
-  }
+  return new ImageData(out, rect.width, rect.height);
 }
 
 function applyMorphDab(
@@ -88,114 +66,132 @@ function applyMorphDab(
   moveDx: number,
   moveDy: number,
 ): void {
-  const { options, targetCtx } = state;
+  const { options, width, height, workBuf, baseBuf } = state;
   const radius = Math.max(4, options.size * 0.5);
+  const radiusSq = radius * radius;
+  const invRadiusSq = 1 / radiusSq;
   const pad = Math.ceil(radius) + 2;
-  const rect = clampDirtyRect({ x: cx - pad, y: cy - pad, width: pad * 2, height: pad * 2 });
-  if (!rect || rect.width < 2 || rect.height < 2) return;
 
-  const srcImg = targetCtx.getImageData(rect.x, rect.y, rect.width, rect.height);
-  const dstImg = targetCtx.createImageData(rect.width, rect.height);
-  const src = srcImg.data;
-  const dst = dstImg.data;
-  dst.set(src);
+  const rx = Math.max(0, Math.floor(cx - pad));
+  const ry = Math.max(0, Math.floor(cy - pad));
+  const rxEnd = Math.min(width, Math.ceil(cx + pad));
+  const ryEnd = Math.min(height, Math.ceil(cy + pad));
+  const rw = rxEnd - rx;
+  const rh = ryEnd - ry;
+  if (rw < 2 || rh < 2) return;
 
-  const baseCtx = baseCanvas?.getContext('2d');
-  const restoreData =
-    options.mode === 'smooth' && baseCtx
-      ? baseCtx.getImageData(rect.x, rect.y, rect.width, rect.height).data
-      : null;
-
-  const w = rect.width;
-  const h = rect.height;
-  const localCx = cx - rect.x;
-  const localCy = cy - rect.y;
+  const maxX = width - 1;
+  const maxY = height - 1;
   const strength = Math.max(0.02, Math.min(1, options.strength / 100));
   const falloffExp = 2.6 - (Math.max(0, Math.min(100, options.hardness)) / 100) * 1.9;
-  const rgba: [number, number, number, number] = [0, 0, 0, 0];
+  const scratch = ensureScratchCapacity(rw * rh * 4);
+  const mode = options.mode;
+  const rowStride = width * 4;
+  const dstStride = rw * 4;
 
-  for (let py = 0; py < h; py += 1) {
-    const dy = py - localCy;
-    for (let px = 0; px < w; px += 1) {
-      const dx = px - localCx;
-      const dist = Math.hypot(dx, dy);
-      if (dist >= radius) continue;
+  // Snapshot local region from RAM workBuf into reusable scratch buffer (zero GC / zero getImageData)
+  for (let py = 0; py < rh; py += 1) {
+    const srcStart = (ry + py) * rowStride + rx * 4;
+    scratch.set(workBuf.subarray(srcStart, srcStart + dstStride), py * dstStride);
+  }
 
-      const norm = dist / radius;
-      const weight = Math.pow(1 - norm * norm, falloffExp) * strength;
-      const idx = (py * w + px) * 4;
+  for (let py = 0; py < rh; py += 1) {
+    const wy = ry + py;
+    const dy = wy - cy;
+    const dySq = dy * dy;
+    if (dySq >= radiusSq) continue;
+    const rowOff = wy * rowStride;
+    const sRowOff = py * dstStride;
 
-      if (options.mode === 'smooth') {
-        let sumR = 0;
-        let sumG = 0;
-        let sumB = 0;
-        let sumA = 0;
-        let count = 0;
-        for (let oy = -1; oy <= 1; oy += 1) {
-          const sy = py + oy;
-          if (sy < 0 || sy >= h) continue;
-          for (let ox = -1; ox <= 1; ox += 1) {
-            const sx = px + ox;
-            if (sx < 0 || sx >= w) continue;
-            const si = (sy * w + sx) * 4;
-            sumR += src[si] ?? 0;
-            sumG += src[si + 1] ?? 0;
-            sumB += src[si + 2] ?? 0;
-            sumA += src[si + 3] ?? 0;
+    for (let px = 0; px < rw; px += 1) {
+      const wx = rx + px;
+      const dx = wx - cx;
+      const distSq = dx * dx + dySq;
+      if (distSq >= radiusSq) continue;
+
+      const weight = Math.pow(1 - distSq * invRadiusSq, falloffExp) * strength;
+      const wIdx = rowOff + wx * 4;
+      const sIdx = sRowOff + px * 4;
+
+      if (mode === 'smooth') {
+        let sumR = 0; let sumG = 0; let sumB = 0; let sumA = 0; let count = 0;
+        const y0 = wy > 0 ? -1 : 0; const y1 = wy < maxY ? 1 : 0;
+        const x0 = wx > 0 ? -1 : 0; const x1 = wx < maxX ? 1 : 0;
+        for (let oy = y0; oy <= y1; oy += 1) {
+          const nRow = (wy + oy) * rowStride;
+          for (let ox = x0; ox <= x1; ox += 1) {
+            const ni = nRow + (wx + ox) * 4;
+            sumR += workBuf[ni] ?? 0;
+            sumG += workBuf[ni + 1] ?? 0;
+            sumB += workBuf[ni + 2] ?? 0;
+            sumA += workBuf[ni + 3] ?? 0;
             count += 1;
           }
         }
+        const invC = 1 / count;
         const blend = weight * 0.45;
-        const br = restoreData ? (restoreData[idx] ?? 0) : sumR / count;
-        const bg = restoreData ? (restoreData[idx + 1] ?? 0) : sumG / count;
-        const bb = restoreData ? (restoreData[idx + 2] ?? 0) : sumB / count;
-        const ba = restoreData ? (restoreData[idx + 3] ?? 0) : sumA / count;
-        const sr = sumR / count * 0.7 + br * 0.3;
-        const sg = sumG / count * 0.7 + bg * 0.3;
-        const sb = sumB / count * 0.7 + bb * 0.3;
-        const sa = sumA / count * 0.7 + ba * 0.3;
-        dst[idx] = (src[idx] ?? 0) * (1 - blend) + sr * blend;
-        dst[idx + 1] = (src[idx + 1] ?? 0) * (1 - blend) + sg * blend;
-        dst[idx + 2] = (src[idx + 2] ?? 0) * (1 - blend) + sb * blend;
-        dst[idx + 3] = (src[idx + 3] ?? 0) * (1 - blend) + sa * blend;
+        const invB = 1 - blend;
+        const sr = sumR * invC * 0.7 + (baseBuf[wIdx] ?? 0) * 0.3;
+        const sg = sumG * invC * 0.7 + (baseBuf[wIdx + 1] ?? 0) * 0.3;
+        const sb = sumB * invC * 0.7 + (baseBuf[wIdx + 2] ?? 0) * 0.3;
+        const sa = sumA * invC * 0.7 + (baseBuf[wIdx + 3] ?? 0) * 0.3;
+        scratch[sIdx] = (workBuf[wIdx] ?? 0) * invB + sr * blend;
+        scratch[sIdx + 1] = (workBuf[wIdx + 1] ?? 0) * invB + sg * blend;
+        scratch[sIdx + 2] = (workBuf[wIdx + 2] ?? 0) * invB + sb * blend;
+        scratch[sIdx + 3] = (workBuf[wIdx + 3] ?? 0) * invB + sa * blend;
         continue;
       }
 
-      let sx = px;
-      let sy = py;
-      if (options.mode === 'push') {
-        sx = px - moveDx * weight * 0.85;
-        sy = py - moveDy * weight * 0.85;
-      } else if (options.mode === 'bloat') {
-        const scale = 1 - weight * 0.14;
-        sx = localCx + dx * scale;
-        sy = localCy + dy * scale;
-      } else if (options.mode === 'pinch') {
-        const scale = 1 + weight * 0.18;
-        sx = localCx + dx * scale;
-        sy = localCy + dy * scale;
+      let fx = wx; let fy = wy;
+      if (mode === 'push') {
+        fx = wx - moveDx * weight * 0.85;
+        fy = wy - moveDy * weight * 0.85;
+      } else if (mode === 'bloat') {
+        const sc = 1 - weight * 0.14;
+        fx = cx + dx * sc; fy = cy + dy * sc;
+      } else if (mode === 'pinch') {
+        const sc = 1 + weight * 0.18;
+        fx = cx + dx * sc; fy = cy + dy * sc;
       } else {
-        const dir = options.mode === 'swirlCw' ? -1 : 1;
-        const angle = dir * weight * 0.18;
-        const ca = Math.cos(angle);
-        const sa = Math.sin(angle);
-        sx = localCx + dx * ca - dy * sa;
-        sy = localCy + dx * sa + dy * ca;
+        const angle = (mode === 'swirlCw' ? -1 : 1) * weight * 0.18;
+        const ca = Math.cos(angle); const sa = Math.sin(angle);
+        fx = cx + dx * ca - dy * sa; fy = cy + dx * sa + dy * ca;
       }
 
-      sampleBilinear(src, w, h, sx, sy, rgba);
-      dst[idx] = rgba[0];
-      dst[idx + 1] = rgba[1];
-      dst[idx + 2] = rgba[2];
-      dst[idx + 3] = rgba[3];
+      if (fx < 0) fx = 0; else if (fx > maxX) fx = maxX;
+      if (fy < 0) fy = 0; else if (fy > maxY) fy = maxY;
+      const sx0 = fx | 0; const sy0 = fy | 0;
+      const sx1 = sx0 < maxX ? sx0 + 1 : sx0;
+      const sy1 = sy0 < maxY ? sy0 + 1 : sy0;
+      const tx = fx - sx0; const ty = fy - sy0;
+      const itx = 1 - tx; const ity = 1 - ty;
+      const i00 = sy0 * rowStride + sx0 * 4;
+      const i10 = sy0 * rowStride + sx1 * 4;
+      const i01 = sy1 * rowStride + sx0 * 4;
+      const i11 = sy1 * rowStride + sx1 * 4;
+      const w00 = itx * ity; const w10 = tx * ity; const w01 = itx * ty; const w11 = tx * ty;
+
+      scratch[sIdx] = (workBuf[i00] ?? 0) * w00 + (workBuf[i10] ?? 0) * w10 + (workBuf[i01] ?? 0) * w01 + (workBuf[i11] ?? 0) * w11;
+      scratch[sIdx + 1] = (workBuf[i00 + 1] ?? 0) * w00 + (workBuf[i10 + 1] ?? 0) * w10 + (workBuf[i01 + 1] ?? 0) * w01 + (workBuf[i11 + 1] ?? 0) * w11;
+      scratch[sIdx + 2] = (workBuf[i00 + 2] ?? 0) * w00 + (workBuf[i10 + 2] ?? 0) * w10 + (workBuf[i01 + 2] ?? 0) * w01 + (workBuf[i11 + 2] ?? 0) * w11;
+      scratch[sIdx + 3] = (workBuf[i00 + 3] ?? 0) * w00 + (workBuf[i10 + 3] ?? 0) * w10 + (workBuf[i01 + 3] ?? 0) * w01 + (workBuf[i11 + 3] ?? 0) * w11;
     }
   }
 
-  targetCtx.putImageData(dstImg, rect.x, rect.y);
-  state.dirtyMinX = Math.min(state.dirtyMinX, rect.x);
-  state.dirtyMinY = Math.min(state.dirtyMinY, rect.y);
-  state.dirtyMaxX = Math.max(state.dirtyMaxX, rect.x + rect.width);
-  state.dirtyMaxY = Math.max(state.dirtyMaxY, rect.y + rect.height);
+  for (let py = 0; py < rh; py += 1) {
+    const dstStart = (ry + py) * rowStride + rx * 4;
+    const sStart = py * dstStride;
+    workBuf.set(scratch.subarray(sStart, sStart + dstStride), dstStart);
+  }
+
+  if (rx < state.dirtyMinX) state.dirtyMinX = rx;
+  if (ry < state.dirtyMinY) state.dirtyMinY = ry;
+  if (rxEnd > state.dirtyMaxX) state.dirtyMaxX = rxEnd;
+  if (ryEnd > state.dirtyMaxY) state.dirtyMaxY = ryEnd;
+  if (rx < state.frameMinX) state.frameMinX = rx;
+  if (ry < state.frameMinY) state.frameMinY = ry;
+  if (rxEnd > state.frameMaxX) state.frameMaxX = rxEnd;
+  if (ryEnd > state.frameMaxY) state.frameMaxY = ryEnd;
 }
 
 export function isMorphStrokeActive(): boolean {
@@ -205,27 +201,23 @@ export function isMorphStrokeActive(): boolean {
 export function beginMorphStroke(options: MorphStrokeOptions, start: CanvasPoint): boolean {
   const { width, height } = getRasterDimensions();
   const targetCanvas = ensureRasterCanvas(options.layerId);
-  const targetCtx = targetCanvas.getContext('2d');
+  const targetCtx = targetCanvas.getContext('2d', { willReadFrequently: true });
   if (!targetCtx) return false;
 
-  const base = ensureBaseCanvas(width, height);
-  const baseCtx = base.getContext('2d');
-  if (!baseCtx) return false;
-  baseCtx.clearRect(0, 0, width, height);
-  baseCtx.drawImage(targetCanvas, 0, 0);
+  const workImageData = targetCtx.getImageData(0, 0, width, height);
+  const workBuf = workImageData.data;
+  const baseBuf = new Uint8ClampedArray(workBuf);
 
   activeMorph = {
-    options: { ...options },
-    targetCtx,
+    options: { ...options }, targetCtx, width, height, workImageData, workBuf, baseBuf,
     lastPoint: { ...start },
-    dirtyMinX: Infinity,
-    dirtyMinY: Infinity,
-    dirtyMaxX: -Infinity,
-    dirtyMaxY: -Infinity,
+    dirtyMinX: Infinity, dirtyMinY: Infinity, dirtyMaxX: -Infinity, dirtyMaxY: -Infinity,
+    frameMinX: Infinity, frameMinY: Infinity, frameMaxX: -Infinity, frameMaxY: -Infinity,
   };
 
   if (options.mode !== 'push') {
     applyMorphDab(activeMorph, start.x, start.y, 0, 0);
+    flushMorphFrame();
   }
   return true;
 }
@@ -235,51 +227,61 @@ export function continueMorphStroke(point: CanvasPoint): void {
   if (!state) return;
   const dx = point.x - state.lastPoint.x;
   const dy = point.y - state.lastPoint.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist < 1.5) return;
+  const distSq = dx * dx + dy * dy;
+  if (distSq < 2.25) return;
 
+  const dist = Math.sqrt(distSq);
   const spacing = Math.max(2, state.options.size * 0.14);
-  const steps = Math.max(1, Math.ceil(dist / spacing));
+  const steps = Math.max(1, Math.min(24, Math.ceil(dist / spacing)));
   const stepDx = dx / steps;
   const stepDy = dy / steps;
 
   for (let i = 1; i <= steps; i += 1) {
-    const px = state.lastPoint.x + stepDx * i;
-    const py = state.lastPoint.y + stepDy * i;
-    applyMorphDab(state, px, py, stepDx * 1.4, stepDy * 1.4);
+    applyMorphDab(state, state.lastPoint.x + stepDx * i, state.lastPoint.y + stepDy * i, stepDx * 1.4, stepDy * 1.4);
   }
   state.lastPoint = { ...point };
 }
 
+export function flushMorphFrame(): boolean {
+  const state = activeMorph;
+  if (!state || state.frameMinX >= state.frameMaxX || state.frameMinY >= state.frameMaxY) return false;
+  const fx = state.frameMinX; const fy = state.frameMinY;
+  const fw = state.frameMaxX - fx; const fh = state.frameMaxY - fy;
+  state.targetCtx.putImageData(state.workImageData, 0, 0, fx, fy, fw, fh);
+  state.frameMinX = Infinity; state.frameMinY = Infinity;
+  state.frameMaxX = -Infinity; state.frameMaxY = -Infinity;
+  return true;
+}
+
 export function endMorphStroke(): CompletedMorphPatch | null {
   const state = activeMorph;
+  if (!state) return null;
+  flushMorphFrame();
   activeMorph = null;
-  if (!state || !baseCanvas) return null;
+  if (state.dirtyMinX >= state.dirtyMaxX || state.dirtyMinY >= state.dirtyMaxY) return null;
   const rect = clampDirtyRect({
-    x: state.dirtyMinX,
-    y: state.dirtyMinY,
-    width: state.dirtyMaxX - state.dirtyMinX,
-    height: state.dirtyMaxY - state.dirtyMinY,
+    x: state.dirtyMinX, y: state.dirtyMinY,
+    width: state.dirtyMaxX - state.dirtyMinX, height: state.dirtyMaxY - state.dirtyMinY,
   });
   if (!rect) return null;
-  const baseCtx = baseCanvas.getContext('2d');
-  if (!baseCtx) return null;
-  const before = baseCtx.getImageData(rect.x, rect.y, rect.width, rect.height);
-  const after = state.targetCtx.getImageData(rect.x, rect.y, rect.width, rect.height);
+  const before = sliceRegionImageData(state.baseBuf, state.width, rect);
+  const after = sliceRegionImageData(state.workBuf, state.width, rect);
   return { layerId: state.options.layerId, rect, before, after };
 }
 
 export function cancelActiveMorphStroke(): void {
   const state = activeMorph;
   activeMorph = null;
-  if (!state || !baseCanvas) return;
+  if (!state || state.dirtyMinX >= state.dirtyMaxX || state.dirtyMinY >= state.dirtyMaxY) return;
   const rect = clampDirtyRect({
-    x: state.dirtyMinX,
-    y: state.dirtyMinY,
-    width: state.dirtyMaxX - state.dirtyMinX,
-    height: state.dirtyMaxY - state.dirtyMinY,
+    x: state.dirtyMinX, y: state.dirtyMinY,
+    width: state.dirtyMaxX - state.dirtyMinX, height: state.dirtyMaxY - state.dirtyMinY,
   });
   if (!rect) return;
-  state.targetCtx.clearRect(rect.x, rect.y, rect.width, rect.height);
-  state.targetCtx.drawImage(baseCanvas, rect.x, rect.y, rect.width, rect.height, rect.x, rect.y, rect.width, rect.height);
+  const rowBytes = rect.width * 4;
+  for (let row = 0; row < rect.height; row += 1) {
+    const start = ((rect.y + row) * state.width + rect.x) * 4;
+    state.workBuf.set(state.baseBuf.subarray(start, start + rowBytes), start);
+  }
+  state.targetCtx.putImageData(state.workImageData, 0, 0, rect.x, rect.y, rect.width, rect.height);
 }

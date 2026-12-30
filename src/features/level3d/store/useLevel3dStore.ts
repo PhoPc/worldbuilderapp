@@ -1,22 +1,25 @@
 import { create } from 'zustand';
 import { disposeAllCustomAssets, getCustomAssetMeta } from '../customAssets/customAssetRegistry';
 import { DEFAULT_OBJECT_MORPH } from '../primitives/meshMorphEngine';
-import { computeObjectBoundingRadius, getPrimitiveDefaults, MIN_UV_TILE_SCALE } from '../primitives/primitiveGeometry';
+import { computeObjectBoundingRadius, MIN_UV_TILE_SCALE } from '../primitives/primitiveGeometry';
 import { createFlatTerrainHeights, DEFAULT_TERRAIN_BRUSH, DEFAULT_TERRAIN_RESOLUTION } from '../primitives/terrainMorphEngine';
+import { clearTerrainPaint, DEFAULT_TERRAIN_PAINT_BRUSH, disposeAllTerrainPaints } from '../primitives/terrainPaintEngine';
 import { DEFAULT_ENVIRONMENT_LIGHTING } from '../scene/environmentMath';
 import { disposeAllCustom3dFonts, getBuiltIn3dFonts } from '../scene/text3dFontRegistry';
 import { disposeAllCustom3dTextures, disposeCustom3dTexture, getBuiltIn3dTextures } from '../textures/texture3dRegistry';
 import type {
   CameraMode, CameraRequest, CameraViewPreset, CustomAsset3d, EditorCameraMode,
   EnvironmentLightingState, FontAsset3d, LightKind, MinimapTag, PrimitiveKind, SceneLight3d,
-  SceneObject3d, SceneText3d, TerrainBrushState, TextureAsset3d, TransformTool, Vec3,
+  SceneObject3d, SceneText3d, TerrainBrushState, TerrainPaintBrushState, TerrainToolTab,
+  TextureAsset3d, TransformTool, Vec3,
 } from '../types';
 import { clearLevel3dHistory, getLevel3dHistoryFlags, popLevel3dRedo, popLevel3dUndo, pushLevel3dCommand } from './level3dHistory';
+import { buildNewCustomInstance, buildNewLight, buildNewPrimitiveObject, buildNewTextLabel, makeLevel3dId } from './level3dSpawnHelpers';
 import {
   applyLevel3dCommand, cloneSceneLight3d, cloneSceneObject3d, cloneVec3,
   normalizeLightPatch, normalizeObjectPatch, patchHasChanges, round3d, safeNumber3d,
 } from './level3dStoreHelpers';
-import { cloneSceneText3d, createDefaultTextLabel, normalizeTextPatch } from './level3dTextHelpers';
+import { cloneSceneText3d, normalizeTextPatch } from './level3dTextHelpers';
 
 export interface HydrateLevel3dSnapshot {
   projectId: string; projectName: string; objects: SceneObject3d[]; lights: SceneLight3d[];
@@ -30,7 +33,7 @@ interface Level3dState {
   lights: SceneLight3d[]; selectedLightId: string | null;
   texts: SceneText3d[]; selectedTextId: string | null;
   fonts: FontAsset3d[]; fontRevision: number;
-  terrainBrush: TerrainBrushState;
+  terrainToolTab: TerrainToolTab; terrainBrush: TerrainBrushState; terrainPaintBrush: TerrainPaintBrushState;
   environment: EnvironmentLightingState;
   textures: TextureAsset3d[]; customAssets: CustomAsset3d[];
   activeTool: TransformTool; snapEnabled: boolean; stepScale: number;
@@ -43,7 +46,9 @@ interface Level3dState {
   hydrateProject: (snapshot: HydrateLevel3dSnapshot) => void;
   markClean: (projectId?: string, projectName?: string) => void;
   setActiveTool: (tool: TransformTool) => void;
+  setTerrainToolTab: (tab: TerrainToolTab) => void;
   setTerrainBrush: (patch: Partial<TerrainBrushState>) => void;
+  setTerrainPaintBrush: (patch: Partial<TerrainPaintBrushState>) => void;
   toggleSnap: () => void; setStepScale: (value: number) => void;
   setCameraMode: (mode: EditorCameraMode) => void; toggleCameraMode: () => void;
   enterWalkMode: (spawnPoint: Vec3) => void; exitWalkMode: () => void;
@@ -51,15 +56,15 @@ interface Level3dState {
   selectLight: (id: string | null) => void; selectText: (id: string | null) => void;
   openExport3dModal: () => void; closeExport3dModal: () => void;
   openExportMinimapModal: () => void; closeExportMinimapModal: () => void;
-  addPrimitive: (kind: PrimitiveKind, labelPrefix: string) => SceneObject3d;
+  addPrimitive: (kind: PrimitiveKind, labelPrefix: string, spawnPos?: Vec3) => SceneObject3d;
   addCustomAsset: (asset: CustomAsset3d) => void;
   addCustomObjectInstance: (assetId: string, spawnPos?: Vec3) => SceneObject3d | null;
-  addLight: (kind: LightKind, labelPrefix: string) => SceneLight3d;
-  addTextLabel: (labelPrefix: string) => SceneText3d;
+  addLight: (kind: LightKind, labelPrefix: string, spawnPos?: Vec3) => SceneLight3d;
+  addTextLabel: (labelPrefix: string, spawnPos?: Vec3) => SceneText3d;
   duplicateSelected: () => void; deleteSelected: () => void;
   updateObjectLive: (id: string, patch: Partial<SceneObject3d>) => void;
   commitObjectChange: (id: string, before: Partial<SceneObject3d>, after: Partial<SceneObject3d>) => void;
-  resetSelectedMorph: () => void; resetSelectedTerrain: () => void;
+  resetSelectedMorph: () => void; resetSelectedTerrain: () => void; resetSelectedTerrainPaint: () => void;
   updateLightLive: (id: string, patch: Partial<SceneLight3d>) => void;
   commitLightChange: (id: string, before: Partial<SceneLight3d>, after: Partial<SceneLight3d>) => void;
   updateTextLive: (id: string, patch: Partial<SceneText3d>) => void;
@@ -75,7 +80,6 @@ interface Level3dState {
 }
 
 let requestNonce = 0;
-const makeId = (p: string) => `${p}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
 export const useLevel3dStore = create<Level3dState>((set, get) => {
   const commitObjField = <K extends keyof SceneObject3d>(key: K, value: SceneObject3d[K]) => {
@@ -92,21 +96,23 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
   };
 
   return {
-    projectId: makeId('level3d'), projectName: 'Untitled Level', isDirty: false,
+    projectId: makeLevel3dId('level3d'), projectName: 'Untitled Level', isDirty: false,
     objects: [], selectedObjectId: null, lights: [], selectedLightId: null, texts: [], selectedTextId: null,
     fonts: getBuiltIn3dFonts(), fontRevision: 0,
-    terrainBrush: { ...DEFAULT_TERRAIN_BRUSH }, environment: { ...DEFAULT_ENVIRONMENT_LIGHTING },
+    terrainToolTab: 'sculpt', terrainBrush: { ...DEFAULT_TERRAIN_BRUSH },
+    terrainPaintBrush: { ...DEFAULT_TERRAIN_PAINT_BRUSH }, environment: { ...DEFAULT_ENVIRONMENT_LIGHTING },
     textures: getBuiltIn3dTextures(), customAssets: [], activeTool: 'move',
     snapEnabled: true, stepScale: 0.5, cameraMode: 'perspective', previousEditorCameraMode: 'perspective',
     walkSpawnPoint: null, gridVisible: true, cameraRequest: null,
     isExport3dModalOpen: false, isExportMinimapModalOpen: false, canUndo: false, canRedo: false,
     initNewProject: (projectName, id) => {
-      disposeAllCustom3dTextures(); disposeAllCustom3dFonts(); disposeAllCustomAssets(); clearLevel3dHistory();
+      disposeAllCustom3dTextures(); disposeAllCustom3dFonts(); disposeAllCustomAssets(); disposeAllTerrainPaints(); clearLevel3dHistory();
       set((s) => ({
-        projectId: id ?? makeId('level3d'), projectName, isDirty: false, objects: [], selectedObjectId: null,
+        projectId: id ?? makeLevel3dId('level3d'), projectName, isDirty: false, objects: [], selectedObjectId: null,
         lights: [], selectedLightId: null, texts: [], selectedTextId: null,
         fonts: getBuiltIn3dFonts(), fontRevision: s.fontRevision + 1,
-        terrainBrush: { ...DEFAULT_TERRAIN_BRUSH }, environment: { ...DEFAULT_ENVIRONMENT_LIGHTING },
+        terrainToolTab: 'sculpt', terrainBrush: { ...DEFAULT_TERRAIN_BRUSH },
+        terrainPaintBrush: { ...DEFAULT_TERRAIN_PAINT_BRUSH }, environment: { ...DEFAULT_ENVIRONMENT_LIGHTING },
         textures: getBuiltIn3dTextures(), customAssets: [], activeTool: 'move', snapEnabled: true, stepScale: 0.5,
         cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, gridVisible: true,
         isExport3dModalOpen: false, isExportMinimapModalOpen: false,
@@ -130,7 +136,9 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
 
     markClean: (projectId, projectName) => set((s) => ({ isDirty: false, projectId: projectId ?? s.projectId, projectName: projectName ?? s.projectName })),
     setActiveTool: (activeTool) => set({ activeTool }),
+    setTerrainToolTab: (terrainToolTab) => set({ terrainToolTab }),
     setTerrainBrush: (patch) => set((s) => ({ terrainBrush: { ...s.terrainBrush, ...patch } })),
+    setTerrainPaintBrush: (patch) => set((s) => ({ terrainPaintBrush: { ...s.terrainPaintBrush, ...patch } })),
     toggleSnap: () => set((s) => ({ snapEnabled: !s.snapEnabled, isDirty: true })),
     setStepScale: (v) => set({ stepScale: Math.max(0.05, Math.min(100, round3d(safeNumber3d(v, 0.5)))), isDirty: true }),
     setCameraMode: (mode) => set({ cameraMode: mode, previousEditorCameraMode: mode }),
@@ -152,76 +160,48 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     openExportMinimapModal: () => set({ isExportMinimapModalOpen: true }),
     closeExportMinimapModal: () => set({ isExportMinimapModalOpen: false }),
 
-    addPrimitive: (kind, labelPrefix) => {
-      const s = get(); const d = getPrimitiveDefaults(kind);
-      const count = s.objects.filter((item) => item.kind === kind).length;
-      const isFlat = kind === 'floor' || kind === 'terrain';
-      const sameSpot = s.objects.filter((i) => i.kind !== 'floor' && i.kind !== 'terrain' && Math.abs(i.position.x) < 0.2 && Math.abs(i.position.z) < 0.2).length;
-      const spawnX = isFlat ? 0 : round3d(sameSpot > 0 ? sameSpot * (s.snapEnabled ? Math.max(s.stepScale, 1) : 1.5) : 0);
-      const obj: SceneObject3d = {
-        id: makeId('obj'), name: `${labelPrefix} ${count + 1}`, kind,
-        position: { x: spawnX, y: d.baseY, z: 0 }, scale: cloneVec3(d.scale), rotation: { x: 0, y: 0, z: 0 },
-        textureId: d.textureId ?? null, colorTint: '#ffffff', uvTileScale: kind === 'terrain' ? 4 : 2, minimapTag: d.minimapTag,
-        ...(kind === 'terrain' ? { terrainResolution: DEFAULT_TERRAIN_RESOLUTION, terrainHeights: createFlatTerrainHeights(DEFAULT_TERRAIN_RESOLUTION) } : {}),
-      };
+    addPrimitive: (kind, labelPrefix, spawnPos) => {
+      const s = get();
+      const obj = buildNewPrimitiveObject(s.objects, kind, labelPrefix, s.snapEnabled, s.stepScale, spawnPos);
       pushAndAddObj(obj); return obj;
     },
-
     addCustomAsset: (asset) => set((s) => ({ customAssets: [...s.customAssets, asset], isDirty: true })),
     addCustomObjectInstance: (assetId, spawnPos) => {
       const s = get(); const asset = s.customAssets.find((i) => i.id === assetId) ?? getCustomAssetMeta(assetId);
       if (!asset) return null;
-      const count = s.objects.filter((i) => i.customAssetId === assetId).length;
-      const sameSpot = s.objects.filter((i) => i.kind !== 'floor' && i.kind !== 'terrain' && Math.abs(i.position.x) < 0.4 && Math.abs(i.position.z) < 0.4).length;
-      const off = Math.max(asset.baseSize.x * 0.65, s.snapEnabled ? Math.max(s.stepScale, 1) : 1.5);
-      const obj: SceneObject3d = {
-        id: makeId('obj'), name: `${asset.name} ${count + 1}`, kind: 'custom', customAssetId: assetId,
-        position: spawnPos ? { x: round3d(spawnPos.x), y: 0, z: round3d(spawnPos.z) } : { x: round3d(sameSpot > 0 ? sameSpot * off : 0), y: 0, z: 0 },
-        scale: { x: 1, y: 1, z: 1 }, rotation: { x: 0, y: 0, z: 0 }, textureId: null, colorTint: '#ffffff', uvTileScale: 2, minimapTag: 'custom',
-      };
+      const obj = buildNewCustomInstance(s.objects, asset, s.snapEnabled, s.stepScale, spawnPos);
       pushAndAddObj(obj); return obj;
     },
-
-    addLight: (kind, labelPrefix) => {
-      const s = get(); const count = s.lights.filter((l) => l.kind === kind).length;
-      const light: SceneLight3d = {
-        id: makeId('light'), name: `${labelPrefix} ${count + 1}`, kind,
-        position: { x: round3d(count * 1.5), y: kind === 'spot' ? 4 : 2.6, z: 0 }, rotation: { x: 0, y: 0, z: 0 },
-        color: kind === 'spot' ? '#fff4d6' : '#ffe4b5', intensity: kind === 'spot' ? 28 : 14,
-        distance: kind === 'spot' ? 24 : 16, castShadow: true, angleDeg: 35, penumbra: 0.45,
-      };
+    addLight: (kind, labelPrefix, spawnPos) => {
+      const s = get(); const light = buildNewLight(s.lights, kind, labelPrefix, spawnPos);
       pushLevel3dCommand({ type: 'add-light', light: cloneSceneLight3d(light), prevSelectedLightId: s.selectedLightId });
       set({ lights: [...s.lights, light], selectedLightId: light.id, selectedObjectId: null, selectedTextId: null, isDirty: true, ...getLevel3dHistoryFlags() });
       return light;
     },
-
-    addTextLabel: (labelPrefix) => {
-      const s = get(); const count = s.texts.length;
-      const item = createDefaultTextLabel(makeId('txt'), `${labelPrefix} ${count + 1}`, count);
+    addTextLabel: (labelPrefix, spawnPos) => {
+      const s = get(); const item = buildNewTextLabel(s.texts, labelPrefix, spawnPos);
       pushLevel3dCommand({ type: 'add-text', text: cloneSceneText3d(item), prevSelectedTextId: s.selectedTextId });
       set({ texts: [...s.texts, item], selectedTextId: item.id, selectedObjectId: null, selectedLightId: null, isDirty: true, ...getLevel3dHistoryFlags() });
       return item;
     },
-
     duplicateSelected: () => {
       const s = get(); const off = s.snapEnabled ? Math.max(s.stepScale, 0.5) : 1;
       const srcObj = s.objects.find((i) => i.id === s.selectedObjectId);
-      if (srcObj) { pushAndAddObj({ ...cloneSceneObject3d(srcObj), id: makeId('obj'), name: `${srcObj.name} Copy`, position: { x: round3d(srcObj.position.x + off), y: srcObj.position.y, z: srcObj.position.z } }); return; }
+      if (srcObj) { pushAndAddObj({ ...cloneSceneObject3d(srcObj), id: makeLevel3dId('obj'), name: `${srcObj.name} Copy`, position: { x: round3d(srcObj.position.x + off), y: srcObj.position.y, z: srcObj.position.z } }); return; }
       const srcLight = s.lights.find((i) => i.id === s.selectedLightId);
       if (srcLight) {
-        const clone: SceneLight3d = { ...cloneSceneLight3d(srcLight), id: makeId('light'), name: `${srcLight.name} Copy`, position: { x: round3d(srcLight.position.x + off), y: srcLight.position.y, z: srcLight.position.z } };
+        const clone: SceneLight3d = { ...cloneSceneLight3d(srcLight), id: makeLevel3dId('light'), name: `${srcLight.name} Copy`, position: { x: round3d(srcLight.position.x + off), y: srcLight.position.y, z: srcLight.position.z } };
         pushLevel3dCommand({ type: 'add-light', light: cloneSceneLight3d(clone), prevSelectedLightId: s.selectedLightId });
         set({ lights: [...s.lights, clone], selectedLightId: clone.id, selectedObjectId: null, selectedTextId: null, isDirty: true, ...getLevel3dHistoryFlags() });
         return;
       }
       const srcText = s.texts.find((i) => i.id === s.selectedTextId);
       if (srcText) {
-        const clone: SceneText3d = { ...cloneSceneText3d(srcText), id: makeId('txt'), name: `${srcText.name} Copy`, position: { x: round3d(srcText.position.x + off), y: srcText.position.y, z: srcText.position.z } };
+        const clone: SceneText3d = { ...cloneSceneText3d(srcText), id: makeLevel3dId('txt'), name: `${srcText.name} Copy`, position: { x: round3d(srcText.position.x + off), y: srcText.position.y, z: srcText.position.z } };
         pushLevel3dCommand({ type: 'add-text', text: cloneSceneText3d(clone), prevSelectedTextId: s.selectedTextId });
         set({ texts: [...s.texts, clone], selectedTextId: clone.id, selectedObjectId: null, selectedLightId: null, isDirty: true, ...getLevel3dHistoryFlags() });
       }
     },
-
     deleteSelected: () => {
       const s = get();
       if (s.selectedObjectId) {
@@ -253,6 +233,11 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
       const obj = get().objects.find((i) => i.id === get().selectedObjectId); if (!obj || obj.kind !== 'terrain') return;
       const res = obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION;
       get().commitObjectChange(obj.id, { terrainHeights: obj.terrainHeights ? [...obj.terrainHeights] : createFlatTerrainHeights(res) }, { terrainHeights: createFlatTerrainHeights(res) });
+    },
+    resetSelectedTerrainPaint: () => {
+      const obj = get().objects.find((i) => i.id === get().selectedObjectId); if (!obj || obj.kind !== 'terrain') return;
+      clearTerrainPaint(obj.id);
+      get().commitObjectChange(obj.id, { terrainPaintDataUrl: obj.terrainPaintDataUrl ?? null }, { terrainPaintDataUrl: null });
     },
     updateLightLive: (id, patch) => { const clean = normalizeLightPatch(patch); set((s) => ({ lights: s.lights.map((l) => (l.id === id ? { ...l, ...clean } : l)), isDirty: true })); },
     commitLightChange: (id, before, after) => {

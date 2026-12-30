@@ -10,6 +10,7 @@ import { useLevel3dStore } from '../store/useLevel3dStore';
 
 interface TransformGizmoControllerProps {
   objectMapRef: React.MutableRefObject<Map<string, THREE.Object3D>>;
+  sceneRefRevision: number;
   orbitRef: React.MutableRefObject<OrbitControlsImpl | null>;
   isTransformingRef: React.MutableRefObject<boolean>;
   lastTransformEndRef: React.MutableRefObject<number>;
@@ -48,6 +49,7 @@ function readTransform(target: THREE.Object3D, includeScale: boolean): Transform
 
 export function TransformGizmoController({
   objectMapRef,
+  sceneRefRevision,
   orbitRef,
   isTransformingRef,
   lastTransformEndRef,
@@ -81,6 +83,8 @@ export function TransformGizmoController({
   const isLight = selectedLightId !== null && hasSelectedLight;
   const isText = selectedTextId !== null && hasSelectedText;
   const activeId = isLight ? selectedLightId : isText ? selectedTextId : selectedObjectId;
+  // Consume reactive revision so newly added/duplicated nodes bind immediately on first frame
+  void sceneRefRevision;
   const targetObject = activeId ? (objectMapRef.current.get(activeId) ?? null) : null;
 
   const effectiveMode =
@@ -150,8 +154,8 @@ export function TransformGizmoController({
       isTransformingRef.current = false;
     };
   }, [
-    activeId, commitLightChange, commitObjectChange, commitTextChange, isLight, isText, isTransformingRef,
-    lastTransformEndRef, orbitRef, showGizmo, targetObject,
+    activeId, commitLightChange, commitObjectChange, commitTextChange, isLight, isText,
+    isTransformingRef, lastTransformEndRef, orbitRef, showGizmo, targetObject,
   ]);
 
   if (!showGizmo || !targetObject || !activeId) return null;

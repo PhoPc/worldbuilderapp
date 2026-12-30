@@ -11,7 +11,7 @@ interface SceneTextNodeProps {
   isSelected: boolean;
   isWalkMode: boolean;
   accentColor: string;
-  objectMapRef: React.MutableRefObject<Map<string, THREE.Object3D>>;
+  registerSceneNode: (id: string, node: THREE.Object3D | null) => void;
   onSelect: (id: string) => void;
 }
 
@@ -20,7 +20,7 @@ export const SceneTextNode = memo(function SceneTextNode({
   isSelected,
   isWalkMode,
   accentColor,
-  objectMapRef,
+  registerSceneNode,
   onSelect,
 }: SceneTextNodeProps) {
   const groupRef = useRef<THREE.Group | null>(null);
@@ -37,6 +37,7 @@ export const SceneTextNode = memo(function SceneTextNode({
       item.bgColor,
       item.showBackground,
       item.outlineColor,
+      item.showOutline,
       fontRevision,
     ],
   );
@@ -91,8 +92,7 @@ export const SceneTextNode = memo(function SceneTextNode({
     <group
       ref={(node) => {
         groupRef.current = node;
-        if (node) objectMapRef.current.set(item.id, node);
-        else objectMapRef.current.delete(item.id);
+        registerSceneNode(item.id, node);
       }}
       name={item.id}
       position={[item.position.x, item.position.y, item.position.z]}
@@ -113,7 +113,7 @@ export const SceneTextNode = memo(function SceneTextNode({
         }}
       />
       {isSelected && edgesGeo && (
-        <lineSegments geometry={edgesGeo} material={outlineMat} scale={[1.02, 1.02, 1]} />
+        <lineSegments geometry={edgesGeo} material={outlineMat} scale={[1.02, 1.02, 1]} raycast={() => null} />
       )}
     </group>
   );

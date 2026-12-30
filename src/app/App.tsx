@@ -10,6 +10,7 @@ import { SettingsModal } from '../shared/components/SettingsModal';
 import { ToastContainer } from '../shared/components/ToastContainer';
 import { UnsavedChangesModal } from '../shared/components/UnsavedChangesModal';
 import { useTranslation } from '../shared/i18n';
+import { getElectronApi } from '../shared/storage/electronBridge';
 import { clearActiveFileTarget } from '../shared/storage/fileSystemAccess';
 import { deleteSavedProject, getAutoSaveDraft, type AutoSaveRecord } from '../shared/storage/projectDb';
 import { useAppStore } from '../shared/store/useAppStore';
@@ -39,7 +40,9 @@ export function App() {
   const showToast = useAppStore((state) => state.showToast);
 
   const pendingActionRef = useRef<(() => void) | null>(null);
+  const bypassBeforeUnloadRef = useRef(false);
   const [unsavedOpen, setUnsavedOpen] = useState(false);
+  const [unsavedMode, setUnsavedMode] = useState<'navigate' | 'exit'>('navigate');
   const [draft2d, setDraft2d] = useState<AutoSaveRecord | null>(null);
   const [draft3d, setDraft3d] = useState<AutoSaveRecord | null>(null);
 
@@ -54,9 +57,10 @@ export function App() {
     }
   }, [activeView, level3dDirty, level3dName, map2dDirty, map2dName]);
 
-  // Warn on tab close/reload if unsaved changes exist
+  // Warn on tab close/reload if unsaved changes exist (unless explicitly exiting)
   useEffect(() => {
     const onBeforeUnload = (event: BeforeUnloadEvent) => {
+      if (bypassBeforeUnloadRef.current) return;
       if (isActiveProjectDirty()) {
         event.preventDefault();
         event.returnValue = '';
@@ -90,14 +94,37 @@ export function App() {
     };
   }, [activeView]);
 
-  const guardUnsaved = useCallback((action: () => void) => {
+  const guardUnsaved = useCallback((action: () => void, mode: 'navigate' | 'exit' = 'navigate') => {
     if (!isActiveProjectDirty()) {
       action();
       return;
     }
     pendingActionRef.current = action;
+    setUnsavedMode(mode);
     setUnsavedOpen(true);
   }, []);
+
+  // Handle window close button (X) and native close requests cleanly
+  useEffect(() => {
+    const closeAppNow = () => {
+      bypassBeforeUnloadRef.current = true;
+      const api = getElectronApi();
+      if (api) {
+        void api.forceCloseWindow();
+      } else {
+        window.close();
+      }
+    };
+    const handleCloseRequest = () => {
+      guardUnsaved(closeAppNow, 'exit');
+    };
+    window.addEventListener('wb:request-close', handleCloseRequest);
+    const unsubElectron = getElectronApi()?.onWindowCloseRequested(handleCloseRequest);
+    return () => {
+      window.removeEventListener('wb:request-close', handleCloseRequest);
+      unsubElectron?.();
+    };
+  }, [guardUnsaved]);
 
   const handleSaveActive = useCallback(
     (forceSaveAs = false) => {
@@ -212,6 +239,7 @@ export function App() {
       <AboutModal />
       <UnsavedChangesModal
         isOpen={unsavedOpen}
+        mode={unsavedMode}
         onCancel={() => {
           pendingActionRef.current = null;
           setUnsavedOpen(false);

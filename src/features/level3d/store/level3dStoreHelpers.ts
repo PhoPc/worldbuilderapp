@@ -23,6 +23,7 @@ export function cloneSceneObject3d(obj: SceneObject3d): SceneObject3d {
     rotation: cloneVec3(obj.rotation),
     morph: cloneMorphParams(obj.morph),
     terrainHeights: obj.terrainHeights ? [...obj.terrainHeights] : undefined,
+    ...(obj.terrainPaintDataUrl !== undefined ? { terrainPaintDataUrl: obj.terrainPaintDataUrl } : {}),
   };
 }
 
@@ -31,6 +32,7 @@ export function cloneSceneLight3d(light: SceneLight3d): SceneLight3d {
     ...light,
     position: cloneVec3(light.position),
     rotation: cloneVec3(light.rotation),
+    flicker: light.flicker ? { ...light.flicker } : undefined,
   };
 }
 
@@ -84,6 +86,14 @@ export function normalizeLightPatch(patch: Partial<SceneLight3d>): Partial<Scene
   }
   if (patch.penumbra !== undefined) {
     next.penumbra = Math.max(0, Math.min(1, round3d(safeNumber3d(patch.penumbra, 0.4))));
+  }
+  if (patch.flicker) {
+    next.flicker = {
+      enabled: Boolean(patch.flicker.enabled),
+      mode: patch.flicker.mode,
+      speed: Math.max(0.2, Math.min(10, round3d(safeNumber3d(patch.flicker.speed, 2.0)))),
+      intensity: Math.max(0, Math.min(100, Math.round(safeNumber3d(patch.flicker.intensity, 45)))),
+    };
   }
   return next;
 }

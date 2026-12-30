@@ -19,8 +19,14 @@ import {
   Wand2,
 } from 'lucide-react';
 import { useTranslation } from '../../../shared/i18n';
+import { LEVEL3D_DND_MIME } from '../scene/Level3dViewport';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import type { EditorCameraMode, PrimitiveKind, TransformTool } from '../types';
+
+function startLevel3dDrag(event: React.DragEvent<HTMLButtonElement>, payload: Record<string, string>) {
+  event.dataTransfer.setData(LEVEL3D_DND_MIME, JSON.stringify(payload));
+  event.dataTransfer.effectAllowed = 'copy';
+}
 
 export function Level3dLeftTools() {
   const { t } = useTranslation();
@@ -107,7 +113,10 @@ export function Level3dLeftTools() {
             <button
               key={id}
               type="button"
+              draggable
+              onDragStart={(event) => startLevel3dDrag(event, { type: 'primitive', kind: id, label })}
               onClick={() => addPrimitive(id, label)}
+              title={t('level3d.dragCustomObjectHint')}
               className="flex flex-col items-center justify-center gap-1.5 rounded-md border border-border bg-surface px-1.5 py-2 text-center text-[10px] font-medium leading-tight text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
             >
               <Icon className="h-4 w-4 text-foreground" />
@@ -124,7 +133,12 @@ export function Level3dLeftTools() {
         <div className="grid grid-cols-2 gap-1.5">
           <button
             type="button"
+            draggable
+            onDragStart={(event) =>
+              startLevel3dDrag(event, { type: 'light', kind: 'point', label: t('level3d.pointLight') })
+            }
             onClick={() => addLight('point', t('level3d.pointLight'))}
+            title={t('level3d.dragCustomObjectHint')}
             className="flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1.5 py-2 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
           >
             <Lightbulb className="h-4 w-4 text-amber-500" />
@@ -132,7 +146,12 @@ export function Level3dLeftTools() {
           </button>
           <button
             type="button"
+            draggable
+            onDragStart={(event) =>
+              startLevel3dDrag(event, { type: 'light', kind: 'spot', label: t('level3d.spotLight') })
+            }
             onClick={() => addLight('spot', t('level3d.spotLight'))}
+            title={t('level3d.dragCustomObjectHint')}
             className="flex flex-col items-center justify-center gap-1 rounded-md border border-border bg-surface px-1.5 py-2 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
           >
             <Flashlight className="h-4 w-4 text-amber-500" />
@@ -140,7 +159,12 @@ export function Level3dLeftTools() {
           </button>
           <button
             type="button"
+            draggable
+            onDragStart={(event) =>
+              startLevel3dDrag(event, { type: 'text', label: t('level3d.addText') })
+            }
             onClick={() => addTextLabel(t('level3d.addText'))}
+            title={t('level3d.dragCustomObjectHint')}
             className="col-span-2 flex flex-row items-center justify-center gap-2 rounded-md border border-border bg-surface px-2 py-1.5 text-[10px] font-medium text-muted hover:border-accent hover:bg-accent-soft hover:text-foreground"
           >
             <Type className="h-3.5 w-3.5 text-accent" />

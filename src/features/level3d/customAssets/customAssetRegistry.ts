@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
 import type { CustomAsset3d, Vec3 } from '../types';
+import { disposeGeometryBvh } from '../scene/bvhSetup';
 import { renderModelThumbnail } from './customAssetThumbnail';
 
 interface RegistryEntry {
@@ -60,6 +61,7 @@ function disposeHierarchyDeep(root: THREE.Object3D): void {
     mat.dispose();
   }
   for (const geo of geometries) {
+    disposeGeometryBvh(geo);
     geo.dispose();
   }
 }

@@ -12,6 +12,7 @@ import {
   createTerrainGeometry,
   DEFAULT_TERRAIN_RESOLUTION,
 } from '../primitives/terrainMorphEngine';
+import { bakeTerrainPaintTexture } from '../primitives/terrainPaintEngine';
 import { buildText3dTexture } from '../scene/text3dCanvas';
 import { get3dTexture } from '../textures/texture3dRegistry';
 import type {
@@ -24,15 +25,15 @@ import type {
 
 const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
 
-function buildCleanExportScene(
+async function buildCleanExportScene(
   objects: readonly SceneObject3d[],
   texts: readonly SceneText3d[] = [],
-): {
+): Promise<{
   scene: THREE.Scene;
   tempGeometries: THREE.BufferGeometry[];
   tempMaterials: THREE.Material[];
   tempTextures: THREE.Texture[];
-} {
+}> {
   const scene = new THREE.Scene();
   scene.name = 'WorldBuilderLevel3D';
   const tempGeometries: THREE.BufferGeometry[] = [];
@@ -88,11 +89,27 @@ function buildCleanExportScene(
     tempGeometries.push(geometry);
 
     const tex = get3dTexture(obj.textureId);
+    const bakedPaintTex =
+      obj.kind === 'terrain' && obj.terrainPaintDataUrl
+        ? await bakeTerrainPaintTexture(obj, tex)
+        : null;
+    if (bakedPaintTex) {
+      tempTextures.push(bakedPaintTex);
+      const pos = geometry.getAttribute('position');
+      const uv = geometry.getAttribute('uv');
+      if (pos instanceof THREE.BufferAttribute && uv instanceof THREE.BufferAttribute) {
+        for (let i = 0; i < pos.count; i += 1) {
+          uv.setXY(i, pos.getX(i) + 0.5, 0.5 - pos.getZ(i));
+        }
+        uv.needsUpdate = true;
+      }
+    }
     const isDefaultTint = obj.colorTint.toLowerCase() === '#ffffff';
     const isFlat = obj.kind === 'floor' || obj.kind === 'terrain';
+    const finalTex = bakedPaintTex ?? tex;
     const material = new THREE.MeshStandardMaterial({
-      map: tex,
-      color: tex ? obj.colorTint : isDefaultTint ? DEFAULT_GREYBOX_COLOR : obj.colorTint,
+      map: finalTex,
+      color: bakedPaintTex ? '#ffffff' : tex ? obj.colorTint : isDefaultTint ? DEFAULT_GREYBOX_COLOR : obj.colorTint,
       roughness: obj.kind === 'terrain' ? 0.92 : 0.84,
       metalness: 0.05,
       side: isFlat ? THREE.DoubleSide : THREE.FrontSide,
@@ -144,7 +161,7 @@ export async function exportSceneToGlb(
   objects: readonly SceneObject3d[],
   texts: readonly SceneText3d[] = [],
 ): Promise<Blob> {
-  const { scene, tempGeometries, tempMaterials, tempTextures } = buildCleanExportScene(objects, texts);
+  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts);
   const exporter = new GLTFExporter();
 
   try {

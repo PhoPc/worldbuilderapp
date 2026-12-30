@@ -47,6 +47,14 @@ export function removeRasterCanvas(layerId: string): void {
 }
 
 export function clampDirtyRect(rect: DirtyRect): DirtyRect | null {
+  if (
+    !Number.isFinite(rect.x) ||
+    !Number.isFinite(rect.y) ||
+    !Number.isFinite(rect.width) ||
+    !Number.isFinite(rect.height)
+  ) {
+    return null;
+  }
   const minX = Math.max(0, Math.floor(rect.x));
   const minY = Math.max(0, Math.floor(rect.y));
   const maxX = Math.min(currentWidth, Math.ceil(rect.x + rect.width));

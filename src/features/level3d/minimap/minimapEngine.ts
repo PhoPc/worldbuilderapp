@@ -3,6 +3,7 @@ import { createCustomObjectInstance, getCustomAssetMeta } from '../customAssets/
 import { applyMeshMorph } from '../primitives/meshMorphEngine';
 import { applyWorldSpaceUVs, clampScale3d, createPrimitiveGeometry, hasActiveMorph } from '../primitives/primitiveGeometry';
 import { createTerrainGeometry, DEFAULT_TERRAIN_RESOLUTION } from '../primitives/terrainMorphEngine';
+import { applyTerrainPaintShader, getOrCreateTerrainPaint, syncTerrainPaintFromDataUrl } from '../primitives/terrainPaintEngine';
 import { buildText3dTexture } from '../scene/text3dCanvas';
 import type { SceneObject3d, SceneText3d } from '../types';
 import {
@@ -69,7 +70,7 @@ export async function renderMinimapOutput(
   const proj = createMinimapProjection(bounds, settings.resolution, settings.rotationDeg);
 
   if (!isIso && settings.format === 'svg' && settings.renderStyle !== 'shaded') {
-    const svgText = buildMinimapSvg(objects, bounds, settings, proj);
+    const svgText = buildMinimapSvg(objects, bounds, settings, proj, texts);
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     return { previewUrl: URL.createObjectURL(blob), blob, metadata: buildMetadata(bounds, settings, proj.widthPx, proj.heightPx, proj.pixelsPerMeter), byteSize: blob.size };
   }
@@ -143,6 +144,11 @@ export async function renderMinimapOutput(
       tempGeos.push(geometry);
 
       const mat = buildMinimapMaterial(obj, settings, objClips);
+      if (obj.kind === 'terrain' && settings.renderStyle === 'shaded' && obj.terrainPaintDataUrl && mat instanceof THREE.MeshStandardMaterial) {
+        const paintEntry = getOrCreateTerrainPaint(obj.id);
+        syncTerrainPaintFromDataUrl(obj.id, obj.terrainPaintDataUrl);
+        applyTerrainPaintShader(mat, paintEntry.texture);
+      }
       tempMats.push(mat);
       const mesh = new THREE.Mesh(geometry, mat);
       mesh.position.set(obj.position.x, obj.position.y, obj.position.z);
@@ -177,18 +183,43 @@ export async function renderMinimapOutput(
     } else {
       camera = setupTopDownCamera(box3, proj, settings);
     }
+    camera.updateMatrixWorld(true);
 
     for (const item of texts) {
-      if (!item.showOnMinimap) continue;
+      if (item.showOnMinimap === false) continue;
       if (settings.sliceEnabled && (item.position.y < settings.minY || item.position.y > settings.maxY)) continue;
       const built = buildText3dTexture(item);
       const geo = new THREE.PlaneGeometry(built.widthMeters, built.heightMeters);
-      const mat = new THREE.MeshBasicMaterial({ map: built.texture, transparent: true, side: THREE.DoubleSide, alphaTest: 0.04 });
+      const mat = new THREE.MeshBasicMaterial({
+        map: built.texture,
+        transparent: true,
+        side: THREE.DoubleSide,
+        alphaTest: 0.04,
+        depthTest: false,
+        depthWrite: false,
+        toneMapped: false,
+      });
       const m = new THREE.Mesh(geo, mat);
       m.position.set(item.position.x, item.position.y, item.position.z);
       m.scale.set(clampScale3d(item.scale.x), clampScale3d(item.scale.y), clampScale3d(item.scale.z));
-      m.quaternion.copy(camera.quaternion);
-      m.renderOrder = 20;
+
+      if (item.orientation === 'billboard') {
+        m.quaternion.copy(camera.quaternion);
+      } else {
+        const euler = new THREE.Euler(
+          THREE.MathUtils.degToRad(item.rotation.x),
+          THREE.MathUtils.degToRad(item.rotation.y),
+          THREE.MathUtils.degToRad(item.rotation.z),
+        );
+        const normal = new THREE.Vector3(0, 0, 1).applyEuler(euler);
+        if (!isIso && Math.abs(normal.y) < 0.25) {
+          m.quaternion.copy(camera.quaternion);
+        } else {
+          m.rotation.copy(euler);
+        }
+      }
+
+      m.renderOrder = 50;
       tempTextures.push(built.texture); tempGeos.push(geo); tempMats.push(mat); scene.add(m);
     }
 

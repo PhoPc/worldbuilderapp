@@ -61,8 +61,27 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         return;
       }
 
-      // In Free / Walk mode, WASD + Q/E control the camera instead of gizmos
-      const inNavMode = store.cameraMode === 'free' || store.cameraMode === 'walk';
+      // In Walk mode, disable editor shortcuts; in Free mode, keep non-WASD/QE shortcuts active
+      if (store.cameraMode === 'walk') {
+        if (eventMatchesBinding(event, kb.undo)) {
+          event.preventDefault();
+          store.undo();
+        } else if (
+          eventMatchesBinding(event, kb.redo) ||
+          ((event.ctrlKey || event.metaKey) && event.shiftKey && event.key.toLowerCase() === 'z')
+        ) {
+          event.preventDefault();
+          store.redo();
+        }
+        return;
+      }
+
+      const isFree = store.cameraMode === 'free';
+      const plainNavKey =
+        !event.ctrlKey &&
+        !event.metaKey &&
+        !event.altKey &&
+        ['w', 'a', 's', 'd', 'q', 'e'].includes(event.key.toLowerCase());
 
       if (eventMatchesBinding(event, kb.undo)) {
         event.preventDefault();
@@ -77,13 +96,20 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         store.redo();
         return;
       }
-      if (inNavMode) return;
-
       if (eventMatchesBinding(event, kb.level3dDuplicate)) {
         event.preventDefault();
         store.duplicateSelected();
         return;
       }
+      if (isFree && !event.ctrlKey && !event.metaKey && !event.altKey) {
+        if (event.key === '1') { store.setActiveTool('select'); return; }
+        if (event.key === '2') { store.setActiveTool('move'); return; }
+        if (event.key === '3') { store.setActiveTool('rotate'); return; }
+        if (event.key === '4') { store.setActiveTool('scale'); return; }
+        if (event.key === '5') { store.setActiveTool('morph'); return; }
+      }
+      if (isFree && plainNavKey) return;
+
       if (eventMatchesBinding(event, kb.level3dSelect)) {
         store.setActiveTool('select');
       } else if (eventMatchesBinding(event, kb.level3dMove)) {

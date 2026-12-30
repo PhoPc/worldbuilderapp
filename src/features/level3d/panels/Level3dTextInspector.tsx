@@ -222,21 +222,22 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
             className="h-6 w-full cursor-pointer rounded border border-border-strong bg-transparent p-0"
           />
         </label>
-        <label className="space-y-0.5 text-[10px] text-muted">
+        <label className={`space-y-0.5 text-[10px] text-muted ${item.showOutline === false ? 'opacity-45' : ''}`}>
           <span className="block truncate">{t('level3d.textOutline')}</span>
           <input
             type="color"
+            disabled={item.showOutline === false}
             value={item.outlineColor}
             onChange={(e) =>
               commitTextChange(item.id, { outlineColor: item.outlineColor }, { outlineColor: e.target.value })
             }
-            className="h-6 w-full cursor-pointer rounded border border-border-strong bg-transparent p-0"
+            className="h-6 w-full cursor-pointer rounded border border-border-strong bg-transparent p-0 disabled:cursor-not-allowed"
           />
         </label>
       </div>
 
-      <div className="space-y-1.5 border-t border-border pt-2">
-        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-foreground">
+      <div className="grid grid-cols-2 gap-x-2 gap-y-1.5 border-t border-border pt-2">
+        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-foreground">
           <input
             type="checkbox"
             checked={item.showBackground}
@@ -245,20 +246,39 @@ export function Level3dTextInspector({ item }: Level3dTextInspectorProps) {
             }
             className="h-3.5 w-3.5 accent-accent"
           />
-          <span>{t('level3d.textBg')}</span>
+          <span className="truncate">{t('level3d.textBg')}</span>
         </label>
-        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-foreground">
+        <label className="flex cursor-pointer items-center gap-1.5 text-[11px] text-foreground">
           <input
             type="checkbox"
-            checked={item.showOnMinimap}
+            checked={item.showOutline !== false}
             onChange={(e) =>
-              commitTextChange(item.id, { showOnMinimap: item.showOnMinimap }, { showOnMinimap: e.target.checked })
+              commitTextChange(
+                item.id,
+                { showOutline: item.showOutline !== false },
+                { showOutline: e.target.checked },
+              )
+            }
+            className="h-3.5 w-3.5 accent-accent"
+          />
+          <span className="truncate">{t('level3d.textOutline')}</span>
+        </label>
+        <label className="col-span-2 flex cursor-pointer items-center gap-2 text-[11px] text-foreground">
+          <input
+            type="checkbox"
+            checked={item.showOnMinimap !== false}
+            onChange={(e) =>
+              commitTextChange(
+                item.id,
+                { showOnMinimap: item.showOnMinimap !== false },
+                { showOnMinimap: e.target.checked },
+              )
             }
             className="h-3.5 w-3.5 accent-accent"
           />
           <span>{t('level3d.textShowMinimap')}</span>
         </label>
-        <label className="flex cursor-pointer items-center gap-2 text-[11px] text-foreground">
+        <label className="col-span-2 flex cursor-pointer items-center gap-2 text-[11px] text-foreground">
           <input
             type="checkbox"
             checked={item.showInWalk}

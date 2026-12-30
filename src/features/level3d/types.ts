@@ -16,6 +16,25 @@ export type LightKind = 'point' | 'spot';
 
 export type TerrainSculptMode = 'raise' | 'lower' | 'smooth' | 'flatten' | 'noise';
 
+export type TerrainToolTab = 'sculpt' | 'paint';
+
+export interface TerrainPaintBrushState {
+  color: string;
+  erase: boolean;
+  radius: number; // meters
+  strength: number; // 0..100
+  falloff: number; // 0..100
+}
+
+export type LightFlickerMode = 'candle' | 'fluorescent' | 'pulse' | 'faulty';
+
+export interface LightFlickerConfig {
+  enabled: boolean;
+  mode: LightFlickerMode;
+  speed: number; // 0.2..10
+  intensity: number; // 0..100 (%)
+}
+
 export type TextOrientationMode = 'world' | 'billboard';
 
 export interface FontAsset3d {
@@ -72,6 +91,7 @@ export interface SceneObject3d {
   morph?: ObjectMorphParams;
   terrainResolution?: number;
   terrainHeights?: number[];
+  terrainPaintDataUrl?: string | null;
 }
 
 export interface SceneLight3d {
@@ -86,6 +106,7 @@ export interface SceneLight3d {
   castShadow: boolean;
   angleDeg: number;
   penumbra: number;
+  flicker?: LightFlickerConfig;
 }
 
 export interface SceneText3d {
@@ -102,6 +123,7 @@ export interface SceneText3d {
   bgColor: string;
   showBackground: boolean;
   outlineColor: string;
+  showOutline?: boolean;
   orientation: TextOrientationMode;
   showOnMinimap: boolean;
   showInWalk: boolean;

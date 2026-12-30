@@ -3,20 +3,22 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import {
-  buildWalkColliders,
+  collectWalkCollisionCache,
   PLAYER_EYE_HEIGHT,
   stepWalkPhysics,
-  type ColliderBox,
+  type WalkCollisionCache,
   type WalkPhysicsState,
 } from './walkPhysics';
 
 interface WalkModeControllerProps {
   enabled: boolean;
+  objectMapRef: React.MutableRefObject<Map<string, THREE.Object3D>>;
 }
 
 const LOOK_SENSITIVITY = 0.0024;
+const EMPTY_CACHE: WalkCollisionCache = { entries: [], terrains: [] };
 
-export function WalkModeController({ enabled }: WalkModeControllerProps) {
+export function WalkModeController({ enabled, objectMapRef }: WalkModeControllerProps) {
   const { camera, gl } = useThree();
   const walkSpawnPoint = useLevel3dStore((state) => state.walkSpawnPoint);
   const objects = useLevel3dStore((state) => state.objects);
@@ -27,16 +29,27 @@ export function WalkModeController({ enabled }: WalkModeControllerProps) {
   const dragLookRef = useRef(false);
   const eulerRef = useRef(new THREE.Euler(0, 0, 0, 'YXZ'));
   const physicsRef = useRef<WalkPhysicsState>({ x: 0, feetY: 0.02, z: 4, vy: 0, grounded: true });
-  const collidersRef = useRef<ColliderBox[]>([]);
-  const terrainsRef = useRef<typeof objects>([]);
+  const walkCacheRef = useRef<WalkCollisionCache>(EMPTY_CACHE);
+  const perfAccumRef = useRef<{ sumMs: number; frames: number; maxMs: number }>({
+    sumMs: 0,
+    frames: 0,
+    maxMs: 0,
+  });
 
   useEffect(() => {
-    collidersRef.current = buildWalkColliders(objects);
-    terrainsRef.current = objects.filter((obj) => obj.kind === 'terrain');
-  }, [objects]);
+    if (!enabled) {
+      walkCacheRef.current = EMPTY_CACHE;
+      return;
+    }
+    walkCacheRef.current = collectWalkCollisionCache(objects, objectMapRef.current);
+  }, [enabled, objectMapRef, objects]);
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) {
+      delete gl.domElement.dataset.walkStepMs;
+      delete gl.domElement.dataset.walkStepMaxMs;
+      return;
+    }
     const spawn = walkSpawnPoint ?? { x: 0, y: 0, z: 4 };
     physicsRef.current = {
       x: spawn.x,
@@ -48,6 +61,15 @@ export function WalkModeController({ enabled }: WalkModeControllerProps) {
     eulerRef.current.set(0, 0, 0, 'YXZ');
     camera.position.set(spawn.x, physicsRef.current.feetY + PLAYER_EYE_HEIGHT, spawn.z);
     camera.quaternion.setFromEuler(eulerRef.current);
+    perfAccumRef.current = { sumMs: 0, frames: 0, maxMs: 0 };
+
+    // Refresh collision cache once after spawn frame mounts
+    const raf = window.requestAnimationFrame(() => {
+      walkCacheRef.current = collectWalkCollisionCache(
+        useLevel3dStore.getState().objects,
+        objectMapRef.current,
+      );
+    });
 
     const keys = keysRef.current;
     keys.clear();
@@ -55,7 +77,6 @@ export function WalkModeController({ enabled }: WalkModeControllerProps) {
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        // First Esc unlocks Pointer Lock (handled by browser); next Esc exits Walk mode
         if (document.pointerLockElement === null) {
           event.preventDefault();
           exitWalkMode();
@@ -112,9 +133,12 @@ export function WalkModeController({ enabled }: WalkModeControllerProps) {
     window.addEventListener('mousemove', onMouseMove);
 
     return () => {
+      window.cancelAnimationFrame(raf);
       keys.clear();
       dragLookRef.current = false;
       jumpQueuedRef.current = false;
+      delete dom.dataset.walkStepMs;
+      delete dom.dataset.walkStepMaxMs;
       if (document.pointerLockElement === dom) {
         document.exitPointerLock?.();
       }
@@ -125,7 +149,7 @@ export function WalkModeController({ enabled }: WalkModeControllerProps) {
       window.removeEventListener('mouseup', onMouseUp);
       window.removeEventListener('mousemove', onMouseMove);
     };
-  }, [camera, enabled, exitWalkMode, gl, walkSpawnPoint]);
+  }, [camera, enabled, exitWalkMode, gl, objectMapRef, walkSpawnPoint]);
 
   useFrame((_, delta) => {
     if (!enabled) return;
@@ -136,13 +160,26 @@ export function WalkModeController({ enabled }: WalkModeControllerProps) {
     const jump = jumpQueuedRef.current;
     jumpQueuedRef.current = false;
 
+    const t0 = performance.now();
     const next = stepWalkPhysics(
       physicsRef.current,
       { forward, right, sprint, jump, yawRad: eulerRef.current.y },
-      collidersRef.current,
-      terrainsRef.current,
+      walkCacheRef.current,
       delta,
     );
+    const elapsedMs = performance.now() - t0;
+
+    const acc = perfAccumRef.current;
+    acc.sumMs += elapsedMs;
+    acc.frames += 1;
+    if (elapsedMs > acc.maxMs) acc.maxMs = elapsedMs;
+    if (acc.frames >= 10) {
+      gl.domElement.dataset.walkStepMs = (acc.sumMs / acc.frames).toFixed(3);
+      gl.domElement.dataset.walkStepMaxMs = acc.maxMs.toFixed(3);
+      acc.sumMs = 0;
+      acc.frames = 0;
+    }
+
     physicsRef.current = next;
     camera.position.set(next.x, next.feetY + PLAYER_EYE_HEIGHT, next.z);
   });

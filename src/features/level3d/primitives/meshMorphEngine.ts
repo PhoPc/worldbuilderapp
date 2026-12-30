@@ -20,6 +20,16 @@ export function applyMeshMorph(
   const pos = geometry.getAttribute('position');
   if (!(pos instanceof THREE.BufferAttribute)) return;
 
+  let origMinY = Infinity;
+  let origMaxY = -Infinity;
+  for (let i = 0; i < pos.count; i += 1) {
+    const y = pos.getY(i);
+    if (y < origMinY) origMinY = y;
+    if (y > origMaxY) origMaxY = y;
+  }
+  const origHeight = origMaxY - origMinY;
+  const invHeight = origHeight > 1e-5 ? 1 / origHeight : 0;
+
   const taperFactor = Math.max(-0.92, Math.min(1.5, morph.taper / 100));
   const bulgeFactor = Math.max(-0.85, Math.min(1.5, morph.bulge / 100));
   const shearX = morph.shearX / 100;
@@ -27,13 +37,18 @@ export function applyMeshMorph(
   const twistRad = THREE.MathUtils.degToRad(morph.twist);
   const bendRad = THREE.MathUtils.degToRad(morph.bend);
 
+  let defMinX = Infinity;
+  let defMaxX = -Infinity;
+  let defMinY = Infinity;
+  let defMinZ = Infinity;
+  let defMaxZ = -Infinity;
+
   for (let i = 0; i < pos.count; i += 1) {
     let x = pos.getX(i);
     let y = pos.getY(i);
     let z = pos.getZ(i);
 
-    // Normalized height t in [0, 1] for unit primitives spanning [-0.5, 0.5]
-    const t = y + 0.5;
+    const t = origHeight > 1e-5 ? (y - origMinY) * invHeight : y + 0.5;
 
     // 1. Taper (scales XZ smoothly from bottom to top)
     if (taperFactor !== 0) {
@@ -50,10 +65,11 @@ export function applyMeshMorph(
       z *= s;
     }
 
-    // 3. Shear / Skew along X and Z proportional to height
+    // 3. Symmetric Shear / Skew centered around vertical midpoint
     if (shearX !== 0 || shearZ !== 0) {
-      x += y * shearX;
-      z += y * shearZ;
+      const ny = origHeight > 1e-5 ? t - 0.5 : 0;
+      x += ny * shearX;
+      z += ny * shearZ;
     }
 
     // 4. Twist around Y axis
@@ -87,8 +103,27 @@ export function applyMeshMorph(
     }
 
     pos.setXYZ(i, x, y, z);
+    if (x < defMinX) defMinX = x;
+    if (x > defMaxX) defMaxX = x;
+    if (y < defMinY) defMinY = y;
+    if (z < defMinZ) defMinZ = z;
+    if (z > defMaxZ) defMaxZ = z;
+  }
+
+  // Re-center X/Z at 0 and anchor base back to origMinY so gizmo stays locked to object
+  if (pos.count > 0) {
+    const shiftX = -(defMinX + defMaxX) * 0.5;
+    const shiftZ = -(defMinZ + defMaxZ) * 0.5;
+    const shiftY = origMinY - defMinY;
+    if (Math.abs(shiftX) > 1e-6 || Math.abs(shiftY) > 1e-6 || Math.abs(shiftZ) > 1e-6) {
+      for (let i = 0; i < pos.count; i += 1) {
+        pos.setXYZ(i, pos.getX(i) + shiftX, pos.getY(i) + shiftY, pos.getZ(i) + shiftZ);
+      }
+    }
   }
 
   pos.needsUpdate = true;
   geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
 }

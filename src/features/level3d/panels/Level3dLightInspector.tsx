@@ -1,6 +1,8 @@
+import { SelectField } from '../../../shared/components/SelectField';
 import { useTranslation } from '../../../shared/i18n';
+import { DEFAULT_LIGHT_FLICKER } from '../store/level3dSpawnHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
-import type { SceneLight3d, Vec3 } from '../types';
+import type { LightFlickerConfig, LightFlickerMode, SceneLight3d, Vec3 } from '../types';
 
 const AXES: ReadonlyArray<keyof Vec3> = ['x', 'y', 'z'];
 
@@ -15,8 +17,22 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
     z: 'text-axis-z',
   };
 
+  const flicker: LightFlickerConfig = light.flicker ?? DEFAULT_LIGHT_FLICKER;
+
   const commitField = <K extends keyof SceneLight3d>(key: K, value: SceneLight3d[K]) => {
     commitLightChange(light.id, { [key]: light[key] }, { [key]: value });
+  };
+
+  const updateFlickerLive = (patch: Partial<LightFlickerConfig>) => {
+    updateLightLive(light.id, { flicker: { ...flicker, ...patch } });
+  };
+
+  const commitFlicker = (patch: Partial<LightFlickerConfig>) => {
+    commitLightChange(
+      light.id,
+      { flicker: { ...flicker } },
+      { flicker: { ...flicker, ...patch } },
+    );
   };
 
   const updateVecAxis = (field: 'position' | 'rotation', axis: keyof Vec3, raw: string) => {
@@ -174,6 +190,72 @@ export function Level3dLightInspector({ light }: { light: SceneLight3d }) {
           className="h-3.5 w-3.5 accent-accent"
         />
       </label>
+
+      <div className="space-y-2 rounded-md border border-border bg-surface p-2">
+        <label className="flex cursor-pointer items-center justify-between text-[11px] font-medium text-foreground">
+          <span>{t('level3d.flickerEnabled')}</span>
+          <input
+            type="checkbox"
+            checked={flicker.enabled}
+            onChange={(event) => commitFlicker({ enabled: event.target.checked })}
+            className="h-3.5 w-3.5 accent-accent"
+          />
+        </label>
+
+        {flicker.enabled && (
+          <div className="space-y-1.5 border-t border-border pt-2">
+            <div className="space-y-1">
+              <span className="block text-[10px] text-muted">{t('level3d.flickerMode')}</span>
+              <SelectField
+                size="sm"
+                ariaLabel={t('level3d.flickerMode')}
+                value={flicker.mode}
+                onChange={(val) => commitFlicker({ mode: val as LightFlickerMode })}
+                options={[
+                  { value: 'candle', label: t('level3d.flickerCandle') },
+                  { value: 'fluorescent', label: t('level3d.flickerFluorescent') },
+                  { value: 'pulse', label: t('level3d.flickerPulse') },
+                  { value: 'faulty', label: t('level3d.flickerFaulty') },
+                ]}
+              />
+            </div>
+
+            <label className="block space-y-0.5">
+              <div className="flex justify-between text-[10px] text-muted">
+                <span>{t('level3d.flickerSpeed')}</span>
+                <span className="font-mono text-foreground">{flicker.speed.toFixed(1)}×</span>
+              </div>
+              <input
+                type="range"
+                min={0.2}
+                max={10}
+                step={0.2}
+                value={flicker.speed}
+                onChange={(event) => updateFlickerLive({ speed: Number(event.target.value) })}
+                onPointerUp={(event) => commitFlicker({ speed: Number((event.target as HTMLInputElement).value) })}
+                className="h-1.5 w-full cursor-pointer accent-accent"
+              />
+            </label>
+
+            <label className="block space-y-0.5">
+              <div className="flex justify-between text-[10px] text-muted">
+                <span>{t('level3d.flickerIntensity')}</span>
+                <span className="font-mono text-foreground">{flicker.intensity}%</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={100}
+                step={5}
+                value={flicker.intensity}
+                onChange={(event) => updateFlickerLive({ intensity: Number(event.target.value) })}
+                onPointerUp={(event) => commitFlicker({ intensity: Number((event.target as HTMLInputElement).value) })}
+                className="h-1.5 w-full cursor-pointer accent-accent"
+              />
+            </label>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

@@ -14,6 +14,8 @@ export interface ElectronAPI {
   minimizeWindow: () => Promise<void>;
   toggleMaximizeWindow: () => Promise<boolean>;
   closeWindow: () => Promise<void>;
+  forceCloseWindow: () => Promise<void>;
+  onWindowCloseRequested: (callback: () => void) => () => void;
   isWindowMaximized: () => Promise<boolean>;
   pickDirectory: () => Promise<string | null>;
   openFile: (options: {
