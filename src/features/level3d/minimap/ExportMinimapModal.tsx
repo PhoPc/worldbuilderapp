@@ -3,7 +3,7 @@ import { Modal } from '../../../shared/components/Modal';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
 import { sanitizeExportBaseName, triggerFileDownload } from '../export/export3dEngine';
-import { filterVisibleObjects, filterVisibleTexts } from '../store/level3dGroupHelpers';
+import { filterVisibleObjects, filterVisibleSplines, filterVisibleTexts } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import { MinimapCameraColumn } from './MinimapCameraColumn';
 import { computeSceneElevationRange } from './minimapCamera';
@@ -27,10 +27,12 @@ export function ExportMinimapModal() {
   const projectName = useLevel3dStore((state) => state.projectName);
   const objects = useLevel3dStore((state) => state.objects);
   const texts = useLevel3dStore((state) => state.texts);
+  const splines = useLevel3dStore((state) => state.splines);
   const groups = useLevel3dStore((state) => state.groups);
 
   const visibleObjects = useMemo(() => filterVisibleObjects(objects, groups), [objects, groups]);
   const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
+  const visibleSplines = useMemo(() => filterVisibleSplines(splines, groups), [splines, groups]);
 
   const [settings, setSettings] = useState<MinimapSettings>(() =>
     createDefaultMinimapSettings('level'),
@@ -67,7 +69,7 @@ export function ExportMinimapModal() {
     setIsRendering(true);
 
     const timer = window.setTimeout(() => {
-      void renderMinimapOutput(visibleObjects, settings, visibleTexts)
+      void renderMinimapOutput(visibleObjects, settings, visibleTexts, visibleSplines)
         .then((next) => {
           if (reqIdRef.current !== reqId) {
             URL.revokeObjectURL(next.previewUrl);
@@ -87,7 +89,7 @@ export function ExportMinimapModal() {
     }, PREVIEW_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [isOpen, visibleObjects, visibleTexts, settings, refreshTick, revokePreview, showToast, t]);
+  }, [isOpen, visibleObjects, visibleTexts, visibleSplines, settings, refreshTick, revokePreview, showToast, t]);
 
   useEffect(
     () => () => {

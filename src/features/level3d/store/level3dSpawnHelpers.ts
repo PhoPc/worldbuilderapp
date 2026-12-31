@@ -5,6 +5,7 @@ import {
 } from '../primitives/terrainMorphEngine';
 import type {
   CustomAsset3d,
+  CutoutPresetKind,
   LightFlickerConfig,
   LightKind,
   PrimitiveKind,
@@ -160,4 +161,36 @@ export function buildNewTextLabel(
     };
   }
   return item;
+}
+
+export function buildNewCutoutObject(
+  objects: readonly SceneObject3d[],
+  preset: CutoutPresetKind,
+  labelPrefix: string,
+  snapEnabled: boolean,
+  stepScale: number,
+  spawnPos?: Vec3,
+): SceneObject3d {
+  const count = objects.filter((o) => o.csgOperation === 'subtract').length;
+  const isDoor = preset === 'door';
+  const scale: Vec3 = isDoor ? { x: 1.2, y: 2.3, z: 0.8 } : { x: 1.6, y: 1.2, z: 0.8 };
+  const baseY = isDoor ? 1.15 : 1.6;
+  const snap = (v: number) => (snapEnabled ? Math.round(v / stepScale) * stepScale : v);
+  const position: Vec3 = spawnPos
+    ? { x: round3d(snap(spawnPos.x)), y: round3d(Math.max(0, spawnPos.y) + baseY), z: round3d(snap(spawnPos.z)) }
+    : { x: 0, y: baseY, z: 0 };
+
+  return {
+    id: makeLevel3dId('obj'),
+    name: `${labelPrefix} ${count + 1}`,
+    kind: 'cube',
+    csgOperation: 'subtract',
+    position,
+    scale,
+    rotation: { x: 0, y: 0, z: 0 },
+    textureId: null,
+    colorTint: '#f59e0b',
+    uvTileScale: 2,
+    minimapTag: isDoor ? 'door' : 'custom',
+  };
 }

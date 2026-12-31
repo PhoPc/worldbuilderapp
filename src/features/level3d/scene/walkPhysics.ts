@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { getTerrainHeightAtWorld } from '../primitives/terrainMorphEngine';
-import type { SceneObject3d } from '../types';
-import { ensureBvhInitialized, ensureGeometryBvh } from './bvhSetup';
+import { collectWalkCollisionCache, type WalkCollisionCache, type WalkMeshEntry } from './walkCollisionCache';
+
+export { collectWalkCollisionCache, type WalkCollisionCache, type WalkMeshEntry };
 
 export const PLAYER_EYE_HEIGHT = 1.65;
 export const PLAYER_HEIGHT = 1.8;
@@ -22,16 +23,6 @@ const FOOT_OFFSETS: ReadonlyArray<readonly [number, number]> = [
   [0.19, -0.11],
   [-0.19, -0.11],
 ];
-
-export interface WalkMeshEntry {
-  mesh: THREE.Mesh;
-  box: THREE.Box3;
-}
-
-export interface WalkCollisionCache {
-  entries: WalkMeshEntry[];
-  terrains: SceneObject3d[];
-}
 
 export interface WalkPhysicsState {
   x: number;
@@ -61,36 +52,6 @@ const tmpNormalMat = new THREE.Matrix3();
 const savedSides: Array<{ mat: THREE.Material; side: THREE.Side }> = [];
 const hitBuffer: THREE.Intersection[] = [];
 const nearbyMeshes: THREE.Mesh[] = [];
-
-export function collectWalkCollisionCache(
-  objects: readonly SceneObject3d[],
-  objectMap: Map<string, THREE.Object3D>,
-): WalkCollisionCache {
-  ensureBvhInitialized();
-  const entries: WalkMeshEntry[] = [];
-  const terrains: SceneObject3d[] = [];
-
-  for (let i = 0; i < objects.length; i += 1) {
-    const obj = objects[i]!;
-    if (obj.hidden) continue;
-    if (obj.kind === 'terrain') {
-      terrains.push(obj);
-      continue;
-    }
-    const root = objectMap.get(obj.id);
-    if (!root) continue;
-    root.updateMatrixWorld(true);
-    root.traverse((child) => {
-      if (!(child instanceof THREE.Mesh) || !child.visible) return;
-      if (child.userData?.kind === 'text3d' || child.userData?.noCollision) return;
-      ensureGeometryBvh(child.geometry);
-      const box = new THREE.Box3().setFromObject(child);
-      if (!box.isEmpty()) entries.push({ mesh: child, box });
-    });
-  }
-
-  return { entries, terrains };
-}
 
 function gatherNearbyMeshes(
   entries: readonly WalkMeshEntry[],

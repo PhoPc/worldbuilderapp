@@ -8,6 +8,7 @@ import { UvTileInput, Vec3InspectorGroup } from './InspectorNumericInputs';
 import { Level3dLightInspector } from './Level3dLightInspector';
 import { Level3dMorphInspector } from './Level3dMorphInspector';
 import { Level3dMultiSelectInspector } from './Level3dMultiSelectInspector';
+import { Level3dSplineInspector } from './Level3dSplineInspector';
 import { Level3dTextInspector } from './Level3dTextInspector';
 
 export function Level3dInspectorPanel() {
@@ -24,10 +25,14 @@ export function Level3dInspectorPanel() {
   const selectedText = useLevel3dStore((state) =>
     state.texts.find((item) => item.id === state.selectedTextId) ?? null,
   );
+  const selectedSpline = useLevel3dStore((state) =>
+    state.splines.find((item) => item.id === state.selectedSplineId) ?? null,
+  );
   const textures = useLevel3dStore((state) => state.textures);
 
   const toggleItemLocked = useLevel3dStore((state) => state.toggleItemLocked);
   const toggleGroupLocked = useLevel3dStore((state) => state.toggleGroupLocked);
+  const setObjectCsgOperation = useLevel3dStore((state) => state.setObjectCsgOperation);
   const updateObjectLive = useLevel3dStore((state) => state.updateObjectLive);
   const commitObjectChange = useLevel3dStore((state) => state.commitObjectChange);
   const removeTextureFromSelected = useLevel3dStore((state) => state.removeTextureFromSelected);
@@ -39,7 +44,7 @@ export function Level3dInspectorPanel() {
     return <Level3dMultiSelectInspector />;
   }
 
-  const activeItem = selectedLight ?? selectedText ?? selectedObject;
+  const activeItem = selectedLight ?? selectedText ?? selectedSpline ?? selectedObject;
   if (!activeItem) {
     return (
       <section className="space-y-2">
@@ -91,6 +96,17 @@ export function Level3dInspectorPanel() {
         {lockedBanner}
         <div className={locked ? 'pointer-events-none opacity-65' : ''}>
           <Level3dTextInspector item={selectedText} />
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedSpline) {
+    return (
+      <div className="space-y-2">
+        {lockedBanner}
+        <div className={locked ? 'pointer-events-none opacity-65' : ''}>
+          <Level3dSplineInspector spline={selectedSpline} />
         </div>
       </div>
     );
@@ -214,6 +230,17 @@ export function Level3dInspectorPanel() {
             options={minimapTags.map((tag) => ({ value: tag.id, label: tag.label }))}
           />
         </div>
+
+        {(selectedObject.kind === 'cube' || selectedObject.kind === 'cylinder') && (
+          <label className="flex cursor-pointer items-center justify-between rounded-[4px] border border-dashed border-accent/60 bg-accent-soft/40 px-2 py-1.5 text-[11px] font-medium text-foreground">
+            <span>{t('csg.cutoutToggle')}</span>
+            <input
+              type="checkbox"
+              checked={selectedObject.csgOperation === 'subtract'}
+              onChange={(event) => setObjectCsgOperation(selectedObject.id, event.target.checked ? 'subtract' : 'none')}
+            />
+          </label>
+        )}
 
         <Level3dMorphInspector object={selectedObject} />
       </section>

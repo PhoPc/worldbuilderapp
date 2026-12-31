@@ -1,4 +1,4 @@
-export type TransformTool = 'select' | 'move' | 'rotate' | 'scale' | 'morph';
+export type TransformTool = 'select' | 'move' | 'rotate' | 'scale' | 'morph' | 'spline';
 
 export type EditorCameraMode = 'perspective' | 'orthographic' | 'free';
 
@@ -10,7 +10,13 @@ export type PrimitiveKind = 'cube' | 'cylinder' | 'sphere' | 'prism' | 'floor' |
 
 export type SceneObjectKind = PrimitiveKind | 'custom';
 
-export type SceneItemKind = 'object' | 'light' | 'text';
+export type SceneItemKind = 'object' | 'light' | 'text' | 'spline';
+
+export type CsgOperation = 'none' | 'subtract';
+
+export type CutoutPresetKind = 'door' | 'window';
+
+export type SplineMode = 'road' | 'wall' | 'fence';
 
 export interface Level3dGroup {
   id: string;
@@ -102,6 +108,26 @@ export interface SceneObject3d {
   terrainResolution?: number;
   terrainHeights?: number[];
   terrainPaintDataUrl?: string | null;
+  csgOperation?: CsgOperation;
+  hidden?: boolean;
+  locked?: boolean;
+  groupId?: string | null;
+}
+
+export interface SceneSpline3d {
+  id: string;
+  name: string;
+  mode: SplineMode;
+  points: Vec3[];
+  closed: boolean;
+  smooth: boolean;
+  width: number;
+  height: number;
+  segmentsPerSpan: number;
+  conformToTerrain: boolean;
+  color: string;
+  textureId: string | null;
+  uvTile: [number, number];
   hidden?: boolean;
   locked?: boolean;
   groupId?: string | null;

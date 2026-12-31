@@ -4,12 +4,14 @@ import type {
   Level3dGroup,
   SceneLight3d,
   SceneObject3d,
+  SceneSpline3d,
   SceneText3d,
   Vec3,
 } from '../types';
 import { applyBatchLevel3dCommand } from './level3dBatchActions';
 import { syncPrimarySelection } from './level3dGroupHelpers';
 import type { Level3dCommand } from './level3dHistory';
+import { cloneSceneSpline3d, normalizeSplinePatch } from './level3dSplineHelpers';
 import { cloneMorphParams, cloneSceneText3d, normalizeTextPatch } from './level3dTextHelpers';
 
 export function safeNumber3d(value: number, fallback: number): number {
@@ -118,6 +120,8 @@ export interface Level3dHistorySlice {
   selectedLightId: string | null;
   texts: SceneText3d[];
   selectedTextId: string | null;
+  splines: SceneSpline3d[];
+  selectedSplineId: string | null;
   selectedIds: string[];
   selectedId: string | null;
   groups: Level3dGroup[];
@@ -208,6 +212,28 @@ export function applyLevel3dCommand(
   if (command.type === 'update-text') {
     const patch = direction === 'undo' ? command.before : command.after;
     return { texts: slice.texts.map((t) => (t.id === command.textId ? { ...t, ...normalizeTextPatch(patch) } : t)) };
+  }
+  if (command.type === 'add-spline') {
+    const splines = direction === 'undo'
+      ? slice.splines.filter((s) => s.id !== command.spline.id)
+      : [...slice.splines, cloneSceneSpline3d(command.spline)];
+    const rawIds = direction === 'undo' ? (command.prevSelectedId ? [command.prevSelectedId] : []) : [command.spline.id];
+    return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines) };
+  }
+  if (command.type === 'remove-spline') {
+    if (direction === 'undo') {
+      const splines = [...slice.splines];
+      splines.splice(Math.min(command.index, splines.length), 0, cloneSceneSpline3d(command.spline));
+      const rawIds = command.prevSelectedId ? [command.prevSelectedId] : [];
+      return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines) };
+    }
+    const splines = slice.splines.filter((s) => s.id !== command.spline.id);
+    const rawIds = slice.selectedIds.filter((id) => id !== command.spline.id);
+    return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines) };
+  }
+  if (command.type === 'update-spline') {
+    const patch = direction === 'undo' ? command.before : command.after;
+    return { splines: slice.splines.map((s) => (s.id === command.splineId ? { ...s, ...normalizeSplinePatch(patch) } : s)) };
   }
   return { environment: { ...(direction === 'undo' ? command.before : command.after) } };
 }

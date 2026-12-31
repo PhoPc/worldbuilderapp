@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { filterVisibleObjects } from '../store/level3dGroupHelpers';
+import { filterVisibleObjects, filterVisibleSplines } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import {
   collectWalkCollisionCache,
@@ -23,6 +23,7 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
   const { camera, gl } = useThree();
   const walkSpawnPoint = useLevel3dStore((state) => state.walkSpawnPoint);
   const objects = useLevel3dStore((state) => state.objects);
+  const splines = useLevel3dStore((state) => state.splines);
   const groups = useLevel3dStore((state) => state.groups);
   const exitWalkMode = useLevel3dStore((state) => state.exitWalkMode);
 
@@ -43,8 +44,12 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
       walkCacheRef.current = EMPTY_CACHE;
       return;
     }
-    walkCacheRef.current = collectWalkCollisionCache(filterVisibleObjects(objects, groups), objectMapRef.current);
-  }, [enabled, groups, objectMapRef, objects]);
+    walkCacheRef.current = collectWalkCollisionCache(
+      filterVisibleObjects(objects, groups),
+      objectMapRef.current,
+      filterVisibleSplines(splines, groups),
+    );
+  }, [enabled, groups, objectMapRef, objects, splines]);
 
   useEffect(() => {
     if (!enabled) {
@@ -71,6 +76,7 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
       walkCacheRef.current = collectWalkCollisionCache(
         filterVisibleObjects(st.objects, st.groups),
         objectMapRef.current,
+        filterVisibleSplines(st.splines, st.groups),
       );
     });
 

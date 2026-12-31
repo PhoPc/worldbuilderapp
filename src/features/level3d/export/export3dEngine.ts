@@ -2,6 +2,11 @@ import * as THREE from 'three';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import { createCustomObjectInstance } from '../customAssets/customAssetRegistry';
 import {
+  buildCarvedPrimitiveGeometry,
+  findIntersectingCutouts,
+  isCsgCutout,
+} from '../primitives/csgEngine';
+import {
   applyWorldSpaceUVs,
   clampScale3d,
   createPrimitiveGeometry,
@@ -14,12 +19,14 @@ import {
 } from '../primitives/terrainMorphEngine';
 import { bakeTerrainPaintTexture } from '../primitives/terrainPaintEngine';
 import { buildText3dTexture } from '../scene/text3dCanvas';
+import { buildSplineGeometry } from '../splines/splineMeshEngine';
 import { get3dTexture } from '../textures/texture3dRegistry';
 import type {
   CustomAsset3d,
   EnvironmentLightingState,
   SceneLight3d,
   SceneObject3d,
+  SceneSpline3d,
   SceneText3d,
 } from '../types';
 
@@ -28,6 +35,7 @@ const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
 async function buildCleanExportScene(
   objects: readonly SceneObject3d[],
   texts: readonly SceneText3d[] = [],
+  splines: readonly SceneSpline3d[] = [],
 ): Promise<{
   scene: THREE.Scene;
   tempGeometries: THREE.BufferGeometry[];
@@ -39,8 +47,11 @@ async function buildCleanExportScene(
   const tempGeometries: THREE.BufferGeometry[] = [];
   const tempMaterials: THREE.Material[] = [];
   const tempTextures: THREE.Texture[] = [];
+  const cutouts = objects.filter(isCsgCutout);
+  const terrains = objects.filter((o) => o.kind === 'terrain');
 
   for (const obj of objects) {
+    if (isCsgCutout(obj)) continue;
     const sx = clampScale3d(obj.scale.x);
     const sy = clampScale3d(obj.scale.y);
     const sz = clampScale3d(obj.scale.z);
@@ -76,16 +87,20 @@ async function buildCleanExportScene(
     }
 
     let geometry: THREE.BufferGeometry;
+    const hits = findIntersectingCutouts(obj, cutouts);
     if (obj.kind === 'terrain') {
       geometry = createTerrainGeometry(
         obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION,
         obj.terrainHeights,
       );
+      applyWorldSpaceUVs(geometry, obj.kind, obj.scale, obj.uvTileScale);
+    } else if (hits.length > 0) {
+      geometry = buildCarvedPrimitiveGeometry(obj, hits);
     } else {
       geometry = createPrimitiveGeometry(obj.kind, obj.morph);
       if (hasActiveMorph(obj.morph)) applyMeshMorph(geometry, obj.morph);
+      applyWorldSpaceUVs(geometry, obj.kind, obj.scale, obj.uvTileScale);
     }
-    applyWorldSpaceUVs(geometry, obj.kind, obj.scale, obj.uvTileScale);
     tempGeometries.push(geometry);
 
     const tex = get3dTexture(obj.textureId);
@@ -154,14 +169,33 @@ async function buildCleanExportScene(
     scene.add(textMesh);
   }
 
+  for (const sp of splines) {
+    const geo = buildSplineGeometry(sp, terrains);
+    const tex = get3dTexture(sp.textureId);
+    const mat = new THREE.MeshStandardMaterial({
+      map: tex,
+      color: tex ? '#e5e7eb' : sp.color,
+      roughness: sp.mode === 'road' ? 0.94 : 0.85,
+      metalness: 0.04,
+      side: sp.mode === 'road' ? THREE.DoubleSide : THREE.FrontSide,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.name = sp.name;
+    mesh.userData = { id: sp.id, kind: 'spline', mode: sp.mode };
+    tempGeometries.push(geo);
+    tempMaterials.push(mat);
+    scene.add(mesh);
+  }
+
   return { scene, tempGeometries, tempMaterials, tempTextures };
 }
 
 export async function exportSceneToGlb(
   objects: readonly SceneObject3d[],
   texts: readonly SceneText3d[] = [],
+  splines: readonly SceneSpline3d[] = [],
 ): Promise<Blob> {
-  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts);
+  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts, splines);
   const exporter = new GLTFExporter();
 
   try {
@@ -184,6 +218,7 @@ export function buildSceneLayoutJson(
   lights: readonly SceneLight3d[] = [],
   environment?: EnvironmentLightingState,
   texts: readonly SceneText3d[] = [],
+  splines: readonly SceneSpline3d[] = [],
 ): string {
   const payload = {
     schemaVersion: 1,
@@ -195,6 +230,7 @@ export function buildSceneLayoutJson(
     environment: environment ?? null,
     lights,
     texts,
+    splines,
     customAssets: customAssets.map((asset) => ({
       id: asset.id,
       name: asset.name,

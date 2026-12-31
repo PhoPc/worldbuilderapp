@@ -96,6 +96,23 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
       }
       if (isFreeFlying) return;
 
+      if (store.activeTool === 'spline') {
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          if (event.key === 'Enter' && store.splineDraftPoints.length >= 2) {
+            store.finishSplineDraft(store.splineDrawMode === 'road' ? 'Road' : store.splineDrawMode === 'wall' ? 'Wall' : 'Fence');
+          } else {
+            store.cancelSplineDraft();
+          }
+          return;
+        }
+      }
+      if (event.key === 'Escape' && store.selectedSplineId && store.selectedSplinePointIndex !== null) {
+        event.preventDefault();
+        store.selectSplinePoint(store.selectedSplineId, null);
+        return;
+      }
+
       if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'g') {
         event.preventDefault();
         if (event.shiftKey) store.ungroupSelection();

@@ -33,6 +33,7 @@ import type {
   Level3dGroup,
   SceneLight3d,
   SceneObject3d,
+  SceneSpline3d,
   SceneText3d,
 } from '../types';
 
@@ -41,6 +42,7 @@ interface Level3dManifest extends ProjectManifestBase {
   objects: SceneObject3d[];
   lights: SceneLight3d[];
   texts?: SceneText3d[];
+  splines?: SceneSpline3d[];
   groups?: Level3dGroup[];
   environment: EnvironmentLightingState;
   snapEnabled: boolean;
@@ -144,6 +146,7 @@ export async function serializeLevel3dProject(): Promise<{
     objects: cleanObjects,
     lights: s.lights,
     texts: s.texts,
+    splines: s.splines,
     groups: s.groups,
     environment: s.environment,
     snapEnabled: s.snapEnabled,
@@ -221,17 +224,21 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
 
   const restoredObjects: SceneObject3d[] = [];
   for (const obj of manifest.objects ?? []) {
+    const baseFlags = { ...normFlags(obj), csgOperation: obj.csgOperation ?? 'none' as const };
     if (obj.kind === 'terrain' && (manifest.terrainPaintIds ?? []).includes(obj.id)) {
       const paintBlob = await readZipBlob(zip, `assets/terrain/${obj.id}.paint.png`);
       if (paintBlob) {
-        restoredObjects.push({ ...obj, ...normFlags(obj), terrainPaintDataUrl: await blobToDataUrl(paintBlob) });
+        restoredObjects.push({ ...obj, ...baseFlags, terrainPaintDataUrl: await blobToDataUrl(paintBlob) });
         continue;
       }
     }
-    restoredObjects.push({ ...obj, ...normFlags(obj) });
+    restoredObjects.push({ ...obj, ...baseFlags });
   }
 
   const restoredLights = (manifest.lights ?? []).map((l) => ({ ...l, ...normFlags(l) }));
+  const restoredSplines = Array.isArray(manifest.splines)
+    ? manifest.splines.map((sp) => ({ ...sp, ...normFlags(sp) }))
+    : [];
 
   const restoredTexts = (manifest.texts ?? []).map((tx) => {
     // Legacy pre-Phase-A saves stored showOnMinimap: false by default without showOutline
@@ -250,6 +257,7 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
     objects: restoredObjects,
     lights: restoredLights,
     texts: restoredTexts,
+    splines: restoredSplines,
     groups: restoredGroups,
     environment: manifest.environment ?? { ...DEFAULT_ENVIRONMENT_LIGHTING },
     textures: restoredTextures,

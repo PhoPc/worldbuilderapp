@@ -43,6 +43,7 @@ export function TerrainSculptController({
     return obj;
   });
   const commitObjectChange = useLevel3dStore((s) => s.commitObjectChange);
+  const setTerrainBrushActive = useLevel3dStore((s) => s.setTerrainBrushActive);
 
   const ringRef = useRef<THREE.Mesh | null>(null);
   const raycasterRef = useRef(new THREE.Raycaster());
@@ -119,6 +120,7 @@ export function TerrainSculptController({
       isTransformingRef.current = false;
       lastTransformEndRef.current = performance.now();
       if (orbitRef.current) orbitRef.current.enabled = true;
+      setTerrainBrushActive(false);
 
       if (mode === 'sculpt') {
         const before = beforeHeightsRef.current;
@@ -158,6 +160,7 @@ export function TerrainSculptController({
       modifiedRef.current = false;
       lastHitLocalRef.current = { lx: res.localPt.x, lz: res.localPt.z };
       if (orbitRef.current) orbitRef.current.enabled = false;
+      setTerrainBrushActive(true);
 
       if (st.terrainToolTab === 'paint') {
         activeModeRef.current = 'paint';
@@ -240,7 +243,7 @@ export function TerrainSculptController({
     };
   }, [
     camera, commitObjectChange, enabled, gl, isTransformingRef,
-    lastTransformEndRef, objectMapRef, orbitRef, selectedTerrain?.id,
+    lastTransformEndRef, objectMapRef, orbitRef, selectedTerrain?.id, setTerrainBrushActive,
   ]);
 
   useFrame((_, delta) => {
@@ -276,17 +279,7 @@ export function TerrainSculptController({
     const working = workingHeightsRef.current;
     if (!working) return;
     const resolution = obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION;
-    const changed = applyTerrainBrush(
-      working,
-      resolution,
-      clampScale3d(obj.scale.x),
-      clampScale3d(obj.scale.z),
-      hitLocal.lx,
-      hitLocal.lz,
-      st.terrainBrush,
-      flattenTargetYRef.current,
-      dt,
-    );
+    const changed = applyTerrainBrush(working, resolution, clampScale3d(obj.scale.x), clampScale3d(obj.scale.z), hitLocal.lx, hitLocal.lz, st.terrainBrush, flattenTargetYRef.current, dt);
     if (changed) {
       modifiedRef.current = true;
       updateTerrainGeometryHeights(node.geometry, working);

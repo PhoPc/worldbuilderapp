@@ -22,12 +22,17 @@ import {
   syncTerrainPaintFromDataUrl,
 } from '../primitives/terrainPaintEngine';
 import { get3dTexture } from '../textures/texture3dRegistry';
+import { isCsgCutout } from '../primitives/csgEngine';
 import type { PrimitiveKind, SceneObject3d } from '../types';
 import { disposeGeometryBvh } from './bvhSetup';
+import { CutoutMeshVisual, useCsgGeometry } from './SceneCutoutMesh';
 
 interface SceneObjectMeshProps {
   object: SceneObject3d;
   isSelected: boolean;
+  isWalkMode: boolean;
+  isDraggingTransform: boolean;
+  visibleCutouts: readonly SceneObject3d[];
   accentColor: string;
   registerSceneNode: (id: string, node: THREE.Object3D | null) => void;
   onSelect: (id: string, shiftKey: boolean) => void;
@@ -36,6 +41,11 @@ interface SceneObjectMeshProps {
 const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
 
 export const SceneObjectMesh = memo(function SceneObjectMesh(props: SceneObjectMeshProps) {
+  if (isCsgCutout(props.object)) {
+    const kind: PrimitiveKind =
+      props.object.kind === 'custom' || props.object.kind === 'terrain' ? 'cube' : props.object.kind;
+    return <CutoutMeshVisual {...props} kind={kind} />;
+  }
   if (props.object.kind === 'custom') {
     return <CustomSceneObject {...props} />;
   }
@@ -50,6 +60,8 @@ function PrimitiveSceneObject({
   object,
   kind,
   isSelected,
+  isDraggingTransform,
+  visibleCutouts,
   accentColor,
   registerSceneNode,
   onSelect,
@@ -80,10 +92,17 @@ function PrimitiveSceneObject({
     syncTerrainPaintFromDataUrl(object.id, object.terrainPaintDataUrl ?? null);
   }, [kind, object.id, object.terrainPaintDataUrl]);
 
+  const { activeGeometry, isCarved } = useCsgGeometry(
+    object,
+    geometry,
+    visibleCutouts,
+    isDraggingTransform,
+  );
+
   const edgesGeometry = useMemo(() => {
     if (!isSelected || kind === 'terrain') return null;
-    return new THREE.EdgesGeometry(geometry, 25);
-  }, [geometry, isSelected, kind]);
+    return new THREE.EdgesGeometry(activeGeometry, 25);
+  }, [activeGeometry, isSelected, kind]);
 
   const material = useMemo(() => {
     const isFlatSurface = kind === 'floor' || kind === 'terrain';
@@ -114,8 +133,9 @@ function PrimitiveSceneObject({
   useEffect(() => () => outlineMaterial.dispose(), [outlineMaterial]);
 
   useEffect(() => {
+    if (isCarved) return;
     applyWorldSpaceUVs(geometry, kind, object.scale, object.uvTileScale);
-  }, [geometry, kind, morphKey, object.scale.x, object.scale.y, object.scale.z, object.uvTileScale]);
+  }, [geometry, isCarved, kind, morphKey, object.scale.x, object.scale.y, object.scale.z, object.uvTileScale]);
 
   useEffect(() => {
     const tex = get3dTexture(object.textureId);
@@ -133,7 +153,7 @@ function PrimitiveSceneObject({
     <mesh
       ref={(node) => registerSceneNode(object.id, node)}
       name={object.id}
-      geometry={geometry}
+      geometry={activeGeometry}
       material={material}
       position={[object.position.x, object.position.y, object.position.z]}
       rotation={[

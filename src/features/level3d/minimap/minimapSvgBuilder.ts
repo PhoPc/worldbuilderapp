@@ -1,6 +1,7 @@
 import { getCustomAssetMeta } from '../customAssets/customAssetRegistry';
 import { clampScale3d } from '../primitives/primitiveGeometry';
-import type { SceneObject3d, SceneText3d } from '../types';
+import type { SceneObject3d, SceneSpline3d, SceneText3d } from '../types';
+import { buildMinimapSvgSplines } from './minimapSplineHelper';
 import { MINIMAP_TAG_ORDER, type MinimapBounds, type MinimapSettings } from './minimapTypes';
 
 export interface MinimapProjection {
@@ -176,6 +177,7 @@ export function buildMinimapSvg(
   settings: MinimapSettings,
   proj: MinimapProjection,
   texts: readonly SceneText3d[] = [],
+  splines: readonly SceneSpline3d[] = [],
 ): string {
   const isMask = settings.renderStyle === 'mask';
   const bgFill = isMask ? '#ffffff' : settings.bgColor;
@@ -249,6 +251,9 @@ export function buildMinimapSvg(
     );
   }
   lines.push('</g>');
+  if (splines.length > 0) {
+    lines.push(...buildMinimapSvgSplines(splines, objects.filter((o) => o.kind === 'terrain'), settings, proj));
+  }
   const visibleTexts = settings.show3dLabels
     ? texts.filter(
         (item) =>

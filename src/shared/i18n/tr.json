@@ -499,6 +499,7 @@
   "outliner.searchPlaceholder": "Sahnede ara...",
   "outliner.filterAll": "Tümü",
   "outliner.filterObjects": "Nesne",
+  "outliner.filterSplines": "Spline",
   "outliner.filterLights": "Işık",
   "outliner.filterTexts": "Yazı",
   "outliner.emptyScene": "Sahne boş. Nesne, ışık veya yazı ekleyin.",
@@ -532,5 +533,26 @@
   "prefabs.deletedNotice": "Prefab silindi: {name}",
   "prefabs.quotaError": "Yerel depolama alanı dolu. Kullanılmayan prefabları silip tekrar deneyin.",
   "prefabs.saveError": "Prefab yerel depolamaya kaydedilemedi.",
-  "prefabs.missingAssetsWarning": "Eksik özel model(ler) yer tutucu küp ile değiştirildi: {names}"
+  "prefabs.missingAssetsWarning": "Eksik özel model(ler) yer tutucu küp ile değiştirildi: {names}",
+
+  "csg.cutoutsSection": "Oyuklar (CSG)",
+  "csg.doorCutout": "Kapı Oyuğu",
+  "csg.windowCutout": "Pencere Oyuğu",
+  "csg.cutoutToggle": "Kesici Oyuk (Cutout)",
+
+  "spline.toolSection": "Spline Aracı",
+  "spline.toolHint": "Eğri noktaları eklemek için sahneye tıklayın",
+  "spline.mode": "Mod",
+  "spline.modeRoad": "Yol",
+  "spline.modeWall": "Duvar",
+  "spline.modeFence": "Çit",
+  "spline.drawHint": "Sol Tık: Nokta • Enter / Sağ Tık: Bitir • Esc: İptal",
+  "spline.finishBtn": "Bitir",
+  "spline.width": "Genişlik (m)",
+  "spline.height": "Yükseklik (m)",
+  "spline.closed": "Kapalı Döngü",
+  "spline.smooth": "Yumuşak Eğri",
+  "spline.conformToTerrain": "Araziye Oturt",
+  "spline.segments": "Segment",
+  "spline.controlPoints": "Kontrol Noktaları"
 }

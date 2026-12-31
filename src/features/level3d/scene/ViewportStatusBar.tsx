@@ -1,24 +1,34 @@
 import { useTranslation } from '../../../shared/i18n';
-import type { CameraMode } from '../types';
+import type { CameraMode, SplineMode, TransformTool } from '../types';
 
 interface ViewportStatusBarProps {
   webglLost: boolean;
   objectCount: number;
   cameraMode: CameraMode;
+  activeTool: TransformTool;
+  splineDrawMode: SplineMode;
+  splineDraftCount: number;
   snapEnabled: boolean;
   stepScale: number;
   selectedCount: number;
   activeName: string | null;
+  onFinishSpline: () => void;
+  onCancelSpline: () => void;
 }
 
 export function ViewportStatusBar({
   webglLost,
   objectCount,
   cameraMode,
+  activeTool,
+  splineDrawMode,
+  splineDraftCount,
   snapEnabled,
   stepScale,
   selectedCount,
   activeName,
+  onFinishSpline,
+  onCancelSpline,
 }: ViewportStatusBarProps) {
   const { t } = useTranslation();
   const isWalk = cameraMode === 'walk';
@@ -46,6 +56,32 @@ export function ViewportStatusBar({
               {t('common.reload')}
             </button>
           </div>
+        </div>
+      )}
+
+      {activeTool === 'spline' && !isWalk && (
+        <div className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[5px] border border-accent bg-panel/95 px-3 py-1.5 text-[11px] text-foreground shadow-md backdrop-blur-md">
+          <span className="font-semibold text-accent">
+            {splineDrawMode === 'road' ? t('spline.modeRoad') : splineDrawMode === 'wall' ? t('spline.modeWall') : t('spline.modeFence')}
+          </span>
+          <span className="font-mono text-[10px] text-muted">({splineDraftCount})</span>
+          <span className="text-subtle">•</span>
+          <span className="text-muted">{t('spline.drawHint')}</span>
+          <button
+            type="button"
+            disabled={splineDraftCount < 2}
+            onClick={onFinishSpline}
+            className="h-6 rounded-[4px] bg-accent px-2 text-[10px] font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-40"
+          >
+            {t('spline.finishBtn')}
+          </button>
+          <button
+            type="button"
+            onClick={onCancelSpline}
+            className="h-6 rounded-[4px] border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground hover:bg-hover"
+          >
+            {t('common.cancel')}
+          </button>
         </div>
       )}
 

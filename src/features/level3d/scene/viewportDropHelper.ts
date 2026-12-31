@@ -1,12 +1,13 @@
 import type { GroundRaycastHandle } from './SceneRig';
 import { loadPrefabs, type Prefab3d } from '../prefabs/prefabStorage';
-import type { LightKind, PrimitiveKind, Vec3 } from '../types';
+import type { CutoutPresetKind, LightKind, PrimitiveKind, Vec3 } from '../types';
 
 export const LEVEL3D_DND_MIME = 'application/x-wb-level3d-item';
 export const LEVEL3D_PREFAB_MIME = 'application/x-wb-prefab-id';
 
 type DragItemPayload =
   | { type: 'primitive'; kind: PrimitiveKind; label: string }
+  | { type: 'cutout'; preset: CutoutPresetKind; label: string }
   | { type: 'light'; kind: LightKind; label: string }
   | { type: 'text'; label: string };
 
@@ -15,6 +16,7 @@ export interface ViewportDropHandlers {
   stepScale: number;
   raycastRef: React.MutableRefObject<GroundRaycastHandle | null>;
   addPrimitive: (kind: PrimitiveKind, label: string, pos?: Vec3) => void;
+  addCutout: (preset: CutoutPresetKind, label: string, pos?: Vec3) => void;
   addLight: (kind: LightKind, label: string, pos?: Vec3) => void;
   addTextLabel: (label: string, pos?: Vec3) => void;
   addCustomObjectInstance: (assetId: string, pos?: Vec3) => void;
@@ -41,6 +43,7 @@ export function handleViewportDrop(
     stepScale,
     raycastRef,
     addPrimitive,
+    addCutout,
     addLight,
     addTextLabel,
     addCustomObjectInstance,
@@ -91,6 +94,7 @@ export function handleViewportDrop(
     const payload = JSON.parse(rawItem) as DragItemPayload;
     const pos = computePos();
     if (payload.type === 'primitive') addPrimitive(payload.kind, payload.label, pos);
+    else if (payload.type === 'cutout') addCutout(payload.preset, payload.label, pos);
     else if (payload.type === 'light') addLight(payload.kind, payload.label, pos);
     else if (payload.type === 'text') addTextLabel(payload.label, pos);
   } catch {

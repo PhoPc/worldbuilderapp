@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import { createCustomObjectInstance, getCustomAssetMeta } from '../customAssets/customAssetRegistry';
+import { buildCarvedPrimitiveGeometry, findIntersectingCutouts, isCsgCutout } from '../primitives/csgEngine';
 import { applyMeshMorph } from '../primitives/meshMorphEngine';
 import { applyWorldSpaceUVs, clampScale3d, createPrimitiveGeometry, hasActiveMorph } from '../primitives/primitiveGeometry';
 import { createTerrainGeometry, DEFAULT_TERRAIN_RESOLUTION } from '../primitives/terrainMorphEngine';
 import { applyTerrainPaintShader, getOrCreateTerrainPaint, syncTerrainPaintFromDataUrl } from '../primitives/terrainPaintEngine';
 import { buildText3dTexture } from '../scene/text3dCanvas';
-import type { SceneObject3d, SceneText3d } from '../types';
+import type { SceneObject3d, SceneSpline3d, SceneText3d } from '../types';
 import {
   build3dGridLines,
   computeSceneBounds3d,
@@ -14,6 +15,7 @@ import {
   setupTopDownCamera,
 } from './minimapCamera';
 import { buildMinimapMaterial, createCreaseLinesForMesh, createTerrainPerimeterLines, getCreaseColor } from './minimapMaterialFactory';
+import { appendSplinesToMinimapScene, expandBoundsWithSplines } from './minimapSplineHelper';
 import { buildMinimapSvg, createMinimapProjection, drawCanvasGridOverlay, objectIntersectsSlice } from './minimapSvgBuilder';
 import { MINIMAP_TAG_ORDER, type MinimapBounds, type MinimapMetadata, type MinimapRenderResult, type MinimapSettings } from './minimapTypes';
 
@@ -63,14 +65,19 @@ export async function renderMinimapOutput(
   objects: readonly SceneObject3d[],
   settings: MinimapSettings,
   texts: readonly SceneText3d[] = [],
+  splines: readonly SceneSpline3d[] = [],
 ): Promise<MinimapRenderResult> {
-  const box3 = computeSceneBounds3d(objects, settings, texts);
+  const cutouts = objects.filter(isCsgCutout);
+  const solidObjects = objects.filter((o) => !isCsgCutout(o));
+  const terrains = solidObjects.filter((o) => o.kind === 'terrain');
+  const box3 = computeSceneBounds3d(solidObjects, settings, texts);
+  if (splines.length > 0 && settings.boundsMode !== 'custom') expandBoundsWithSplines(box3, splines);
   const bounds: MinimapBounds = { minX: box3.min.x, maxX: box3.max.x, minZ: box3.min.z, maxZ: box3.max.z };
   const isIso = settings.viewMode === 'isometric';
   const proj = createMinimapProjection(bounds, settings.resolution, settings.rotationDeg);
 
   if (!isIso && settings.format === 'svg' && settings.renderStyle !== 'shaded') {
-    const svgText = buildMinimapSvg(objects, bounds, settings, proj, texts);
+    const svgText = buildMinimapSvg(solidObjects, bounds, settings, proj, texts, splines);
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     return { previewUrl: URL.createObjectURL(blob), blob, metadata: buildMetadata(bounds, settings, proj.widthPx, proj.heightPx, proj.pixelsPerMeter), byteSize: blob.size };
   }
@@ -93,7 +100,7 @@ export async function renderMinimapOutput(
     sun.position.set(16, 40, 12);
     scene.add(sun);
 
-    const ordered = objects
+    const ordered = solidObjects
       .filter((obj) => {
         if (!settings.tags[obj.minimapTag].visible) return false;
         if (!settings.sliceEnabled) return true;
@@ -136,11 +143,16 @@ export async function renderMinimapOutput(
         continue;
       }
 
+      const hits = obj.kind !== 'terrain' ? findIntersectingCutouts(obj, cutouts) : [];
       const geometry = obj.kind === 'terrain'
         ? createTerrainGeometry(obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION, obj.terrainHeights)
-        : createPrimitiveGeometry(obj.kind, obj.morph);
-      if (obj.kind !== 'terrain' && hasActiveMorph(obj.morph)) applyMeshMorph(geometry, obj.morph);
-      applyWorldSpaceUVs(geometry, obj.kind, obj.scale, obj.uvTileScale);
+        : hits.length > 0
+          ? buildCarvedPrimitiveGeometry(obj, hits)
+          : createPrimitiveGeometry(obj.kind, obj.morph);
+      if (hits.length === 0) {
+        if (obj.kind !== 'terrain' && hasActiveMorph(obj.morph)) applyMeshMorph(geometry, obj.morph);
+        applyWorldSpaceUVs(geometry, obj.kind, obj.scale, obj.uvTileScale);
+      }
       tempGeos.push(geometry);
 
       const mat = buildMinimapMaterial(obj, settings, objClips);
@@ -169,6 +181,10 @@ export async function renderMinimapOutput(
         tempMats.push(crease.material);
         scene.add(crease.lines);
       }
+    }
+
+    if (splines.length > 0) {
+      appendSplinesToMinimapScene(scene, splines, terrains, settings, activeClipPlanes, tempGeos, tempMats);
     }
 
     if (isIso && settings.showGrid) {

@@ -499,6 +499,7 @@
   "outliner.searchPlaceholder": "Search scene...",
   "outliner.filterAll": "All",
   "outliner.filterObjects": "Obj",
+  "outliner.filterSplines": "Spline",
   "outliner.filterLights": "Light",
   "outliner.filterTexts": "Text",
   "outliner.emptyScene": "Scene is empty. Add objects, lights, or text.",
@@ -532,5 +533,26 @@
   "prefabs.deletedNotice": "Prefab removed: {name}",
   "prefabs.quotaError": "Local storage is full. Remove unused prefabs and try again.",
   "prefabs.saveError": "Could not save prefab to local storage.",
-  "prefabs.missingAssetsWarning": "Missing custom model(s) replaced with placeholder cube: {names}"
+  "prefabs.missingAssetsWarning": "Missing custom model(s) replaced with placeholder cube: {names}",
+
+  "csg.cutoutsSection": "Cutouts (CSG)",
+  "csg.doorCutout": "Door Cutout",
+  "csg.windowCutout": "Window Cutout",
+  "csg.cutoutToggle": "Cutout (CSG Subtract)",
+
+  "spline.toolSection": "Spline Builder",
+  "spline.toolHint": "Click viewport to place spline control points",
+  "spline.mode": "Mode",
+  "spline.modeRoad": "Road",
+  "spline.modeWall": "Wall",
+  "spline.modeFence": "Fence",
+  "spline.drawHint": "Left Click: Point • Enter / Right Click: Finish • Esc: Cancel",
+  "spline.finishBtn": "Finish",
+  "spline.width": "Width (m)",
+  "spline.height": "Height (m)",
+  "spline.closed": "Closed Loop",
+  "spline.smooth": "Smooth Curve",
+  "spline.conformToTerrain": "Conform to Terrain",
+  "spline.segments": "Segments",
+  "spline.controlPoints": "Control Points"
 }

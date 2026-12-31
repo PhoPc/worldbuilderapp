@@ -1,25 +1,9 @@
 import type { Prefab3d } from '../prefabs/prefabStorage';
 import type {
-  CameraMode,
-  CameraRequest,
-  CameraViewPreset,
-  CustomAsset3d,
-  EditorCameraMode,
-  EnvironmentLightingState,
-  FontAsset3d,
-  Level3dGroup,
-  LightKind,
-  MinimapTag,
-  PrimitiveKind,
-  SceneLight3d,
-  SceneObject3d,
-  SceneText3d,
-  TerrainBrushState,
-  TerrainPaintBrushState,
-  TerrainToolTab,
-  TextureAsset3d,
-  TransformTool,
-  Vec3,
+  CameraMode, CameraRequest, CameraViewPreset, CsgOperation, CustomAsset3d, CutoutPresetKind,
+  EditorCameraMode, EnvironmentLightingState, FontAsset3d, Level3dGroup, LightKind, MinimapTag,
+  PrimitiveKind, SceneLight3d, SceneObject3d, SceneSpline3d, SceneText3d, SplineMode,
+  TerrainBrushState, TerrainPaintBrushState, TerrainToolTab, TextureAsset3d, TransformTool, Vec3,
 } from '../types';
 import type { BatchItemPatch } from './level3dHistory';
 
@@ -29,6 +13,7 @@ export interface HydrateLevel3dSnapshot {
   objects: SceneObject3d[];
   lights: SceneLight3d[];
   texts?: SceneText3d[];
+  splines?: SceneSpline3d[];
   groups?: Level3dGroup[];
   environment: EnvironmentLightingState;
   textures: TextureAsset3d[];
@@ -49,6 +34,13 @@ export interface Level3dState {
   selectedLightId: string | null;
   texts: SceneText3d[];
   selectedTextId: string | null;
+  splines: SceneSpline3d[];
+  selectedSplineId: string | null;
+  selectedSplinePointIndex: number | null;
+  splineDrawMode: SplineMode;
+  splineDraftPoints: Vec3[];
+  isDraggingTransform: boolean;
+  isTerrainBrushActive: boolean;
   groups: Level3dGroup[];
   selectedIds: string[];
   selectedId: string | null;
@@ -90,6 +82,15 @@ export interface Level3dState {
   selectObject: (id: string | null) => void;
   selectLight: (id: string | null) => void;
   selectText: (id: string | null) => void;
+  selectSpline: (id: string | null) => void;
+  selectSplinePoint: (splineId: string, pointIndex: number | null) => void;
+  setDraggingTransform: (dragging: boolean) => void;
+  setTerrainBrushActive: (active: boolean) => void;
+  startSplineTool: (mode?: SplineMode) => void;
+  setSplineDrawMode: (mode: SplineMode) => void;
+  addSplineDraftPoint: (point: Vec3) => void;
+  finishSplineDraft: (labelPrefix: string) => SceneSpline3d | null;
+  cancelSplineDraft: () => void;
   toggleSelectItem: (id: string, additive?: boolean) => void;
   selectGroup: (groupId: string, additive?: boolean) => void;
   clearSelection: () => void;
@@ -109,6 +110,8 @@ export interface Level3dState {
   openExportMinimapModal: () => void;
   closeExportMinimapModal: () => void;
   addPrimitive: (kind: PrimitiveKind, labelPrefix: string, spawnPos?: Vec3) => SceneObject3d;
+  addCutout: (preset: CutoutPresetKind, labelPrefix: string, spawnPos?: Vec3) => SceneObject3d;
+  setObjectCsgOperation: (id: string, op: CsgOperation) => void;
   addCustomAsset: (asset: CustomAsset3d) => void;
   addCustomObjectInstance: (assetId: string, spawnPos?: Vec3) => SceneObject3d | null;
   addLight: (kind: LightKind, labelPrefix: string, spawnPos?: Vec3) => SceneLight3d;
@@ -127,6 +130,8 @@ export interface Level3dState {
   commitLightChange: (id: string, before: Partial<SceneLight3d>, after: Partial<SceneLight3d>) => void;
   updateTextLive: (id: string, patch: Partial<SceneText3d>) => void;
   commitTextChange: (id: string, before: Partial<SceneText3d>, after: Partial<SceneText3d>) => void;
+  updateSplineLive: (id: string, patch: Partial<SceneSpline3d>) => void;
+  commitSplineChange: (id: string, before: Partial<SceneSpline3d>, after: Partial<SceneSpline3d>) => void;
   setEnvironment: (patch: Partial<EnvironmentLightingState>, recordUndo?: boolean) => void;
   addCustomTexture: (asset: TextureAsset3d) => void;
   removeCustomTexture: (id: string) => void;

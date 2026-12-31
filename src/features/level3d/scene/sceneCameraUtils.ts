@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import { isCsgCutout } from '../primitives/csgEngine';
 import type { SceneObject3d } from '../types';
 
 export const GROUND_PLANE = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -13,7 +14,7 @@ export function collectSolidSceneObjects(
 ): THREE.Object3D[] {
   const solids: THREE.Object3D[] = [];
   for (const obj of objects) {
-    if (obj.hidden) continue;
+    if (obj.hidden || isCsgCutout(obj)) continue;
     const node = objectMap.get(obj.id);
     if (node && node.visible) solids.push(node);
   }

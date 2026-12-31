@@ -15,6 +15,7 @@ import {
   GROUND_PLANE,
   updatePerspectivePanSpeedFloor,
 } from './sceneCameraUtils';
+import { ShadowMapSync } from './ShadowMapSync';
 
 export interface ScenePalette {
   canvasBg: string;
@@ -54,11 +55,11 @@ export function SceneRig({
   const gridVisible = useLevel3dStore((state) => state.gridVisible);
   const cameraRequest = useLevel3dStore((state) => state.cameraRequest);
   const environment = useLevel3dStore((state) => state.environment);
-  const objects = useLevel3dStore((state) => state.objects);
-  const lights = useLevel3dStore((state) => state.lights);
-  const groups = useLevel3dStore((state) => state.groups);
+  const isDraggingTransform = useLevel3dStore((state) => state.isDraggingTransform);
+  const isTerrainBrushActive = useLevel3dStore((state) => state.isTerrainBrushActive);
   const animGoalRef = useRef<AnimationGoal | null>(null);
   const lastQuatRef = useRef<THREE.Quaternion>(new THREE.Quaternion());
+  const lastPosRef = useRef<THREE.Vector3>(new THREE.Vector3(Infinity, Infinity, Infinity));
   const savedTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0.5, 0));
   const savedOrthoZoomRef = useRef<number>(34);
   const hasInitializedRef = useRef(false);
@@ -66,16 +67,7 @@ export function SceneRig({
   const prevCameraRef = useRef<THREE.Camera>(camera);
   const envComputed = useMemo(() => computeEnvironmentLight(environment), [environment]);
   const isOrbitMode = cameraMode === 'perspective' || cameraMode === 'orthographic';
-  const hasActiveFlicker = useMemo(() => lights.some((l) => Boolean(l.flicker?.enabled)), [lights]);
-  useEffect(() => {
-    if (hasActiveFlicker) {
-      gl.shadowMap.autoUpdate = true; gl.shadowMap.needsUpdate = true;
-      return () => { gl.shadowMap.autoUpdate = true; };
-    }
-    gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true;
-    const raf = window.requestAnimationFrame(() => { gl.shadowMap.needsUpdate = true; });
-    return () => { window.cancelAnimationFrame(raf); gl.shadowMap.autoUpdate = true; };
-  }, [environment, gl, groups, hasActiveFlicker, lights, objects]);
+  const orbitEnabled = isOrbitMode && !isDraggingTransform && !isTerrainBrushActive;
 
   useEffect(() => {
     const makeRaycaster = (clientX: number, clientY: number) => {
@@ -102,7 +94,7 @@ export function SceneRig({
       getOrbitTarget: () => savedTargetRef.current.clone(),
     };
     return () => { raycastRef.current = null; };
-  }, [camera, gl, objectMapRef, objects.length, raycastRef]);
+  }, [camera, gl, objectMapRef, raycastRef]);
 
   useEffect(() => {
     return attachPerspectiveDollyWheel(gl.domElement, camera, orbitRef, savedTargetRef, cameraMode === 'perspective');
@@ -244,6 +236,14 @@ export function SceneRig({
       }
     }
 
+    const posChanged = lastPosRef.current.distanceTo(camera.position) > 1e-4;
+    const quatChanged = lastQuatRef.current.angleTo(camera.quaternion) > 1e-4;
+    if (posChanged || quatChanged) {
+      lastPosRef.current.copy(camera.position);
+      const q = camera.quaternion;
+      const p = camera.position;
+      gl.domElement.dataset.camPose = `${p.x.toFixed(3)},${p.y.toFixed(3)},${p.z.toFixed(3)}|${q.x.toFixed(4)},${q.y.toFixed(4)},${q.z.toFixed(4)},${q.w.toFixed(4)}`;
+    }
     if (isOrbitMode && lastQuatRef.current.angleTo(camera.quaternion) > 0.004) {
       lastQuatRef.current.copy(camera.quaternion);
       onCameraBasisChange(camera.quaternion);
@@ -252,12 +252,13 @@ export function SceneRig({
 
   return (
     <>
+      <ShadowMapSync />
       <color attach="background" args={[envComputed.skyColor]} />
       <PerspectiveCamera makeDefault={cameraMode !== 'orthographic'} fov={cameraMode === 'walk' ? 68 : 48} near={0.25} far={1500} position={[12, 10, 12]} />
       <OrthographicCamera makeDefault={cameraMode === 'orthographic'} near={-2000} far={4000} zoom={34} position={[0, 80, 0.001]} />
 
       {isOrbitMode && (
-        <OrbitControls key={cameraMode} ref={orbitRef} makeDefault enableDamping dampingFactor={0.08} screenSpacePanning maxDistance={400} minDistance={1.0} minZoom={1.5} maxZoom={250} onStart={() => { animGoalRef.current = null; }} />
+        <OrbitControls key={cameraMode} ref={orbitRef} makeDefault enabled={orbitEnabled} enableDamping dampingFactor={0.08} screenSpacePanning maxDistance={400} minDistance={1.0} minZoom={1.5} maxZoom={250} onStart={() => { animGoalRef.current = null; }} />
       )}
 
       <hemisphereLight args={[envComputed.hemiSkyColor, envComputed.hemiGroundColor, envComputed.hemiIntensity]} />

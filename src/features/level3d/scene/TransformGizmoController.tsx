@@ -1,19 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { TransformControls } from '@react-three/drei';
 import * as THREE from 'three';
-import type {
-  OrbitControls as OrbitControlsImpl,
-  TransformControls as TransformControlsImpl,
-} from 'three-stdlib';
+import type { OrbitControls as OrbitControlsImpl, TransformControls as TransformControlsImpl } from 'three-stdlib';
 import { clampScale3d } from '../primitives/primitiveGeometry';
 import { findSceneItemById, isItemEffectivelyHidden, isItemEffectivelyLocked } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
-import {
-  applyMultiPivotDelta,
-  captureMultiDragSnapshots,
-  computeCommonPivotCenter,
-  type MultiDragItemSnapshot,
-} from './multiTransformMath';
+import { applyMultiPivotDelta, captureMultiDragSnapshots, computeCommonPivotCenter, type MultiDragItemSnapshot } from './multiTransformMath';
 
 interface TransformGizmoControllerProps {
   objectMapRef: React.MutableRefObject<Map<string, THREE.Object3D>>;
@@ -29,9 +21,12 @@ interface TransformSnapshot {
   rotation: { x: number; y: number; z: number };
 }
 
-function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
+type GizmoEventTarget = {
+  addEventListener: (type: string, listener: (event: { value?: unknown }) => void) => void;
+  removeEventListener: (type: string, listener: (event: { value?: unknown }) => void) => void;
+};
+
+function round3(value: number): number { return Math.round(value * 1000) / 1000; }
 
 function readTransform(target: THREE.Object3D, includeScale: boolean): TransformSnapshot {
   const snap: TransformSnapshot = {
@@ -53,27 +48,26 @@ function readTransform(target: THREE.Object3D, includeScale: boolean): Transform
 }
 
 export function TransformGizmoController({
-  objectMapRef,
-  sceneRefRevision,
-  orbitRef,
-  isTransformingRef,
-  lastTransformEndRef,
+  objectMapRef, sceneRefRevision, orbitRef, isTransformingRef, lastTransformEndRef,
 }: TransformGizmoControllerProps) {
-  const controlsRef = useRef<TransformControlsImpl | null>(null);
+  const [controlsNode, setControlsNode] = useState<TransformControlsImpl | null>(null);
+  const [pivotNode, setPivotNode] = useState<THREE.Group | null>(null);
   const beforeRef = useRef<TransformSnapshot | null>(null);
   const multiSnapRef = useRef<MultiDragItemSnapshot[] | null>(null);
   const pivotStartPosRef = useRef<THREE.Vector3>(new THREE.Vector3());
-  const [pivotNode, setPivotNode] = useState<THREE.Group | null>(null);
 
   const cameraMode = useLevel3dStore((s) => s.cameraMode);
   const objects = useLevel3dStore((s) => s.objects);
   const lights = useLevel3dStore((s) => s.lights);
   const texts = useLevel3dStore((s) => s.texts);
+  const splines = useLevel3dStore((s) => s.splines);
   const groups = useLevel3dStore((s) => s.groups);
   const selectedIds = useLevel3dStore((s) => s.selectedIds);
+  const selectedSplinePointIndex = useLevel3dStore((s) => s.selectedSplinePointIndex);
   const activeTool = useLevel3dStore((s) => s.activeTool);
   const snapEnabled = useLevel3dStore((s) => s.snapEnabled);
   const stepScale = useLevel3dStore((s) => s.stepScale);
+  const setDraggingTransform = useLevel3dStore((s) => s.setDraggingTransform);
   const updateObjectLive = useLevel3dStore((s) => s.updateObjectLive);
   const commitObjectChange = useLevel3dStore((s) => s.commitObjectChange);
   const updateLightLive = useLevel3dStore((s) => s.updateLightLive);
@@ -88,130 +82,147 @@ export function TransformGizmoController({
   const transformableIds = useMemo(() => {
     const valid: string[] = [];
     for (const id of selectedIds) {
-      const found = findSceneItemById(id, objects, lights, texts);
-      if (!found) continue;
-      if (isItemEffectivelyHidden(found.item, groups) || isItemEffectivelyLocked(found.item, groups)) continue;
+      const found = findSceneItemById(id, objects, lights, texts, splines);
+      if (!found || isItemEffectivelyHidden(found.item, groups) || isItemEffectivelyLocked(found.item, groups)) continue;
       valid.push(id);
     }
     return valid;
-  }, [groups, lights, objects, selectedIds, texts]);
+  }, [groups, lights, objects, selectedIds, splines, texts]);
 
-  const isMulti = transformableIds.length > 1;
   const singleId = transformableIds.length === 1 ? transformableIds[0]! : null;
-  const singleRef = singleId ? findSceneItemById(singleId, objects, lights, texts) : null;
+  const singleRef = singleId ? findSceneItemById(singleId, objects, lights, texts, splines) : null;
   const isSingleLight = singleRef?.kind === 'light';
   const isSingleText = singleRef?.kind === 'text';
-
-  const targetObject = isMulti
-    ? pivotNode
-    : singleId
-      ? (objectMapRef.current.get(singleId) ?? null)
-      : null;
-
+  const isSingleSpline = singleRef?.kind === 'spline';
+  const usePivot = transformableIds.length > 1 || isSingleSpline;
+  const pointGizmoActive = isSingleSpline && selectedSplinePointIndex !== null;
+  const targetObject = usePivot ? pivotNode : singleId ? (objectMapRef.current.get(singleId) ?? null) : null;
   const effectiveMode: 'translate' | 'rotate' | 'scale' =
-    isSingleLight && activeTool === 'scale'
-      ? 'translate'
-      : activeTool === 'rotate'
-        ? 'rotate'
-        : activeTool === 'scale'
-          ? 'scale'
-          : 'translate';
+    isSingleLight && activeTool === 'scale' ? 'translate' : activeTool === 'rotate' ? 'rotate' : activeTool === 'scale' ? 'scale' : 'translate';
 
-  // Keep virtual pivot centered on bounding center whenever NOT actively dragging
+  // Keep latest reactive data in a ref so the drag-listener effect never tears down mid-drag
+  const latestRef = useRef({
+    transformableIds, singleId, usePivot, pivotNode, effectiveMode, isSingleLight, isSingleText, targetObject,
+  });
+  latestRef.current = {
+    transformableIds, singleId, usePivot, pivotNode, effectiveMode, isSingleLight, isSingleText, targetObject,
+  };
+
   useEffect(() => {
-    if (!isMulti || !pivotNode || isTransformingRef.current) return;
-    const center = computeCommonPivotCenter(transformableIds, objectMapRef.current, objects, lights, texts);
+    if (!usePivot || !pivotNode || isTransformingRef.current) return;
+    const center = computeCommonPivotCenter(transformableIds, objectMapRef.current, objects, lights, texts, splines);
     pivotNode.position.copy(center);
     pivotNode.rotation.set(0, 0, 0);
     pivotNode.scale.set(1, 1, 1);
     pivotNode.updateMatrixWorld(true);
-  }, [isMulti, isTransformingRef, lights, objectMapRef, objects, pivotNode, sceneRefRevision, texts, transformableIds]);
+  }, [isTransformingRef, lights, objectMapRef, objects, pivotNode, sceneRefRevision, splines, texts, transformableIds, usePivot]);
 
   const showGizmo =
-    cameraMode !== 'walk' &&
-    activeTool !== 'select' &&
-    activeTool !== 'morph' &&
-    transformableIds.length > 0 &&
-    targetObject !== null;
+    cameraMode !== 'walk' && activeTool !== 'select' && activeTool !== 'morph' && activeTool !== 'spline' &&
+    !pointGizmoActive && transformableIds.length > 0 && targetObject !== null;
 
   useEffect(() => {
-    const controls = controlsRef.current;
-    if (!controls) return;
+    if (!controlsNode) return;
+    const eventTarget = controlsNode as unknown as GizmoEventTarget;
 
-    const onDraggingChanged = (event: { value: unknown }) => {
-      const dragging = Boolean(event.value);
-      if (orbitRef.current) orbitRef.current.enabled = !dragging;
+    const unlockOrbit = () => {
+      if (orbitRef.current) orbitRef.current.enabled = true;
+      isTransformingRef.current = false;
+      setDraggingTransform(false);
+    };
 
-      if (dragging) {
-        isTransformingRef.current = true;
-        const st = useLevel3dStore.getState();
-        if (isMulti && pivotNode) {
-          pivotStartPosRef.current.copy(pivotNode.position);
-          multiSnapRef.current = captureMultiDragSnapshots(transformableIds, st.objects, st.lights, st.texts);
-          return;
+    const lockOrbit = () => {
+      if (orbitRef.current) orbitRef.current.enabled = false;
+      isTransformingRef.current = true;
+      setDraggingTransform(true);
+    };
+
+    const captureStartSnapshot = () => {
+      const cur = latestRef.current;
+      const st = useLevel3dStore.getState();
+      if (cur.usePivot && cur.pivotNode) {
+        if (!multiSnapRef.current) {
+          pivotStartPosRef.current.copy(cur.pivotNode.position);
+          multiSnapRef.current = captureMultiDragSnapshots(cur.transformableIds, st.objects, st.lights, st.texts, st.splines);
         }
-        if (singleId) {
-          const found = findSceneItemById(singleId, st.objects, st.lights, st.texts);
-          if (found?.kind === 'light') {
-            beforeRef.current = { position: { ...found.item.position }, rotation: { ...found.item.rotation } };
-          } else if (found?.kind === 'text') {
-            beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
-          } else if (found?.kind === 'object') {
-            beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
-          }
-        }
-      } else {
-        isTransformingRef.current = false;
-        lastTransformEndRef.current = performance.now();
-        if (isMulti && pivotNode) {
-          const snaps = multiSnapRef.current;
-          multiSnapRef.current = null;
-          if (snaps && snaps.length > 0) {
-            const patches = applyMultiPivotDelta(effectiveMode, pivotStartPosRef.current, pivotNode, snaps, objectMapRef.current);
-            commitMultiTransform(patches);
-          }
-          const st = useLevel3dStore.getState();
-          const center = computeCommonPivotCenter(transformableIds, objectMapRef.current, st.objects, st.lights, st.texts);
-          pivotNode.position.copy(center);
-          pivotNode.rotation.set(0, 0, 0);
-          pivotNode.scale.set(1, 1, 1);
-          pivotNode.updateMatrixWorld(true);
-          return;
-        }
-        const before = beforeRef.current;
-        beforeRef.current = null;
-        if (before && singleId && targetObject) {
-          const after = readTransform(targetObject, !isSingleLight);
-          if (isSingleLight) commitLightChange(singleId, before, after);
-          else if (isSingleText) commitTextChange(singleId, before, after);
-          else commitObjectChange(singleId, before, after);
-        }
+        return;
+      }
+      if (cur.singleId && !beforeRef.current) {
+        const found = findSceneItemById(cur.singleId, st.objects, st.lights, st.texts, st.splines);
+        if (found?.kind === 'light') beforeRef.current = { position: { ...found.item.position }, rotation: { ...found.item.rotation } };
+        else if (found?.kind === 'text') beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
+        else if (found?.kind === 'object') beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
       }
     };
 
-    const eventTarget = controls as unknown as {
-      addEventListener: (type: string, listener: (event: { value: unknown }) => void) => void;
-      removeEventListener: (type: string, listener: (event: { value: unknown }) => void) => void;
+    const finishDragAndCommit = () => {
+      const cur = latestRef.current;
+      lastTransformEndRef.current = performance.now();
+      unlockOrbit();
+
+      if (cur.usePivot && cur.pivotNode) {
+        const snaps = multiSnapRef.current;
+        multiSnapRef.current = null;
+        if (snaps && snaps.length > 0) {
+          commitMultiTransform(applyMultiPivotDelta(cur.effectiveMode, pivotStartPosRef.current, cur.pivotNode, snaps, objectMapRef.current));
+        }
+        const st = useLevel3dStore.getState();
+        const center = computeCommonPivotCenter(cur.transformableIds, objectMapRef.current, st.objects, st.lights, st.texts, st.splines);
+        cur.pivotNode.position.copy(center);
+        cur.pivotNode.rotation.set(0, 0, 0);
+        cur.pivotNode.scale.set(1, 1, 1);
+        cur.pivotNode.updateMatrixWorld(true);
+        return;
+      }
+      const before = beforeRef.current;
+      beforeRef.current = null;
+      if (before && cur.singleId && cur.targetObject) {
+        const after = readTransform(cur.targetObject, !cur.isSingleLight);
+        if (cur.isSingleLight) commitLightChange(cur.singleId, before, after);
+        else if (cur.isSingleText) commitTextChange(cur.singleId, before, after);
+        else commitObjectChange(cur.singleId, before, after);
+      }
     };
+
+    const onMouseDown = () => { lockOrbit(); captureStartSnapshot(); };
+    const onMouseUp = () => { if (isTransformingRef.current) finishDragAndCommit(); };
+    const onDraggingChanged = (event: { value?: unknown }) => {
+      if (Boolean(event.value)) { lockOrbit(); captureStartSnapshot(); }
+      else finishDragAndCommit();
+    };
+    const onWindowBlur = () => {
+      if (isTransformingRef.current) finishDragAndCommit();
+      else unlockOrbit();
+    };
+    const onWindowPointerUp = () => {
+      if (isTransformingRef.current && !(controlsNode as unknown as { dragging?: boolean }).dragging) {
+        finishDragAndCommit();
+      }
+    };
+
+    eventTarget.addEventListener('mouseDown', onMouseDown);
+    eventTarget.addEventListener('mouseUp', onMouseUp);
     eventTarget.addEventListener('dragging-changed', onDraggingChanged);
+    window.addEventListener('blur', onWindowBlur);
+    window.addEventListener('pointerup', onWindowPointerUp);
     return () => {
+      eventTarget.removeEventListener('mouseDown', onMouseDown);
+      eventTarget.removeEventListener('mouseUp', onMouseUp);
       eventTarget.removeEventListener('dragging-changed', onDraggingChanged);
-      if (orbitRef.current) orbitRef.current.enabled = true;
-      isTransformingRef.current = false;
+      window.removeEventListener('blur', onWindowBlur);
+      window.removeEventListener('pointerup', onWindowPointerUp);
+      beforeRef.current = null;
+      multiSnapRef.current = null;
+      unlockOrbit();
     };
-  }, [
-    commitLightChange, commitMultiTransform, commitObjectChange, commitTextChange,
-    effectiveMode, isMulti, isSingleLight, isSingleText, isTransformingRef,
-    lastTransformEndRef, objectMapRef, orbitRef, pivotNode, showGizmo, singleId,
-    targetObject, transformableIds,
-  ]);
+  }, [commitLightChange, commitMultiTransform, commitObjectChange, commitTextChange, controlsNode, isTransformingRef, lastTransformEndRef, objectMapRef, orbitRef, setDraggingTransform]);
 
   return (
     <>
-      {isMulti && <group ref={setPivotNode} name="__wb3d_multi_pivot__" />}
+      {usePivot && <group ref={setPivotNode} name="__wb3d_multi_pivot__" />}
       {showGizmo && targetObject && (
         <TransformControls
-          ref={controlsRef}
+          ref={setControlsNode}
           object={targetObject}
           mode={effectiveMode}
           size={0.85}
@@ -219,17 +230,18 @@ export function TransformGizmoController({
           scaleSnap={snapEnabled ? stepScale : null}
           rotationSnap={snapEnabled ? THREE.MathUtils.degToRad(15) : null}
           onObjectChange={() => {
-            if (!isTransformingRef.current || !targetObject) return;
-            if (isMulti && pivotNode && multiSnapRef.current) {
-              const patches = applyMultiPivotDelta(effectiveMode, pivotStartPosRef.current, pivotNode, multiSnapRef.current, objectMapRef.current);
-              updateMultiTransformLive(patches);
+            if (!isTransformingRef.current) return;
+            const cur = latestRef.current;
+            if (!cur.targetObject) return;
+            if (cur.usePivot && cur.pivotNode && multiSnapRef.current) {
+              updateMultiTransformLive(applyMultiPivotDelta(cur.effectiveMode, pivotStartPosRef.current, cur.pivotNode, multiSnapRef.current, objectMapRef.current));
               return;
             }
-            if (!singleId) return;
-            const next = readTransform(targetObject, !isSingleLight);
-            if (isSingleLight) updateLightLive(singleId, next);
-            else if (isSingleText) updateTextLive(singleId, next);
-            else updateObjectLive(singleId, next);
+            if (!cur.singleId) return;
+            const next = readTransform(cur.targetObject, !cur.isSingleLight);
+            if (cur.isSingleLight) updateLightLive(cur.singleId, next);
+            else if (cur.isSingleText) updateTextLive(cur.singleId, next);
+            else updateObjectLive(cur.singleId, next);
           }}
         />
       )}

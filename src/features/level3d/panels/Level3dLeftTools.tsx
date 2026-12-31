@@ -22,6 +22,7 @@ import { useTranslation } from '../../../shared/i18n';
 import { LEVEL3D_DND_MIME } from '../scene/Level3dViewport';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import type { EditorCameraMode, PrimitiveKind, TransformTool } from '../types';
+import { Level3dLeftExtrasSection } from './Level3dLeftExtrasSection';
 
 function startLevel3dDrag(event: React.DragEvent<HTMLButtonElement>, payload: Record<string, string>) {
   const serialized = JSON.stringify(payload);
@@ -122,6 +123,8 @@ export function Level3dLeftTools() {
           ))}
         </div>
       </section>
+
+      <Level3dLeftExtrasSection />
 
       <section className="space-y-1.5 border-t border-border pt-2.5">
         <h3 className="wb-section-title">
