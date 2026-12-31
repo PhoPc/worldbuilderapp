@@ -36,12 +36,7 @@ export function Level3dLeftTools() {
   const activeTool = useLevel3dStore((state) => state.activeTool);
   const cameraMode = useLevel3dStore((state) => state.cameraMode);
   const gridVisible = useLevel3dStore((state) => state.gridVisible);
-  const hasSelection = useLevel3dStore(
-    (state) =>
-      state.selectedObjectId !== null ||
-      state.selectedLightId !== null ||
-      state.selectedTextId !== null,
-  );
+  const hasSelection = useLevel3dStore((state) => state.selectedIds.length > 0);
 
   const setActiveTool = useLevel3dStore((state) => state.setActiveTool);
   const addPrimitive = useLevel3dStore((state) => state.addPrimitive);

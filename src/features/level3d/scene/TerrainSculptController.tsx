@@ -14,6 +14,7 @@ import {
   markTerrainPaintCurrent,
   paintTerrainBrushDab,
 } from '../primitives/terrainPaintEngine';
+import { isItemEffectivelyHidden, isItemEffectivelyLocked } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 
 interface TerrainSculptControllerProps {
@@ -37,7 +38,9 @@ export function TerrainSculptController({
   const paintErase = useLevel3dStore((s) => s.terrainPaintBrush.erase);
   const selectedTerrain = useLevel3dStore((s) => {
     const obj = s.objects.find((item) => item.id === s.selectedObjectId);
-    return obj?.kind === 'terrain' ? obj : null;
+    if (!obj || obj.kind !== 'terrain') return null;
+    if (isItemEffectivelyHidden(obj, s.groups) || isItemEffectivelyLocked(obj, s.groups)) return null;
+    return obj;
   });
   const commitObjectChange = useLevel3dStore((s) => s.commitObjectChange);
 

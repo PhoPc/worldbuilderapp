@@ -56,6 +56,7 @@ export function SceneRig({
   const environment = useLevel3dStore((state) => state.environment);
   const objects = useLevel3dStore((state) => state.objects);
   const lights = useLevel3dStore((state) => state.lights);
+  const groups = useLevel3dStore((state) => state.groups);
   const animGoalRef = useRef<AnimationGoal | null>(null);
   const lastQuatRef = useRef<THREE.Quaternion>(new THREE.Quaternion());
   const savedTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0.5, 0));
@@ -74,7 +75,7 @@ export function SceneRig({
     gl.shadowMap.autoUpdate = false; gl.shadowMap.needsUpdate = true;
     const raf = window.requestAnimationFrame(() => { gl.shadowMap.needsUpdate = true; });
     return () => { window.cancelAnimationFrame(raf); gl.shadowMap.autoUpdate = true; };
-  }, [environment, gl, hasActiveFlicker, lights, objects]);
+  }, [environment, gl, groups, hasActiveFlicker, lights, objects]);
 
   useEffect(() => {
     const makeRaycaster = (clientX: number, clientY: number) => {

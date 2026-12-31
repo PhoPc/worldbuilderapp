@@ -9,7 +9,7 @@ interface SceneLightNodeProps {
   hideHelpers: boolean;
   accentColor: string;
   registerSceneNode: (id: string, node: THREE.Object3D | null) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, shiftKey: boolean) => void;
 }
 
 function hashSeed(id: string): number {
@@ -181,7 +181,7 @@ export const SceneLightNode = memo(function SceneLightNode({
         <group
           onClick={(event) => {
             event.stopPropagation();
-            onSelect(light.id);
+            onSelect(light.id, Boolean(event.shiftKey));
           }}
         >
           <mesh geometry={bulbGeo} material={bulbMat} />

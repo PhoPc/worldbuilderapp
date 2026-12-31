@@ -30,7 +30,7 @@ interface SceneObjectMeshProps {
   isSelected: boolean;
   accentColor: string;
   registerSceneNode: (id: string, node: THREE.Object3D | null) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, shiftKey: boolean) => void;
 }
 
 const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
@@ -146,7 +146,7 @@ function PrimitiveSceneObject({
       receiveShadow
       onClick={(event) => {
         event.stopPropagation();
-        onSelect(object.id);
+        onSelect(object.id, Boolean(event.shiftKey));
       }}
     >
       {isSelected && edgesGeometry && (
@@ -238,7 +238,7 @@ function CustomSceneObject({
       scale={[sx, sy, sz]}
       onClick={(event) => {
         event.stopPropagation();
-        onSelect(object.id);
+        onSelect(object.id, Boolean(event.shiftKey));
       }}
     >
       {instanceGroup && <primitive object={instanceGroup} />}

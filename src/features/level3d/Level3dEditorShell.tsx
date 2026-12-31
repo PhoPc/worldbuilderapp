@@ -27,7 +27,8 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         appState.isCapturingKeybinding ||
         appState.isSettingsModalOpen ||
         appState.isAboutModalOpen ||
-        isEditableElement(event.target)
+        isEditableElement(event.target) ||
+        isEditableElement(document.activeElement)
       ) {
         return;
       }
@@ -95,6 +96,12 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
       }
       if (isFreeFlying) return;
 
+      if ((event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 'g') {
+        event.preventDefault();
+        if (event.shiftKey) store.ungroupSelection();
+        else store.createGroupFromSelection();
+        return;
+      }
       if (eventMatchesBinding(event, kb.level3dDuplicate)) {
         event.preventDefault();
         store.duplicateSelected();
@@ -125,7 +132,7 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
         eventMatchesBinding(event, kb.level3dDelete) ||
         event.key === 'Backspace'
       ) {
-        if (store.selectedObjectId || store.selectedLightId || store.selectedTextId) {
+        if (store.selectedIds.length > 0) {
           event.preventDefault();
           store.deleteSelected();
         }

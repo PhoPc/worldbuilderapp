@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { filterVisibleObjects } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import {
   collectWalkCollisionCache,
@@ -22,6 +23,7 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
   const { camera, gl } = useThree();
   const walkSpawnPoint = useLevel3dStore((state) => state.walkSpawnPoint);
   const objects = useLevel3dStore((state) => state.objects);
+  const groups = useLevel3dStore((state) => state.groups);
   const exitWalkMode = useLevel3dStore((state) => state.exitWalkMode);
 
   const keysRef = useRef<Set<string>>(new Set());
@@ -41,8 +43,8 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
       walkCacheRef.current = EMPTY_CACHE;
       return;
     }
-    walkCacheRef.current = collectWalkCollisionCache(objects, objectMapRef.current);
-  }, [enabled, objectMapRef, objects]);
+    walkCacheRef.current = collectWalkCollisionCache(filterVisibleObjects(objects, groups), objectMapRef.current);
+  }, [enabled, groups, objectMapRef, objects]);
 
   useEffect(() => {
     if (!enabled) {
@@ -65,8 +67,9 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
 
     // Refresh collision cache once after spawn frame mounts
     const raf = window.requestAnimationFrame(() => {
+      const st = useLevel3dStore.getState();
       walkCacheRef.current = collectWalkCollisionCache(
-        useLevel3dStore.getState().objects,
+        filterVisibleObjects(st.objects, st.groups),
         objectMapRef.current,
       );
     });

@@ -10,6 +10,16 @@ export type PrimitiveKind = 'cube' | 'cylinder' | 'sphere' | 'prism' | 'floor' |
 
 export type SceneObjectKind = PrimitiveKind | 'custom';
 
+export type SceneItemKind = 'object' | 'light' | 'text';
+
+export interface Level3dGroup {
+  id: string;
+  name: string;
+  collapsed?: boolean;
+  hidden?: boolean;
+  locked?: boolean;
+}
+
 export type MinimapTag = 'wall' | 'cover' | 'floor' | 'door' | 'ceiling' | 'custom';
 
 export type LightKind = 'point' | 'spot';
@@ -92,6 +102,9 @@ export interface SceneObject3d {
   terrainResolution?: number;
   terrainHeights?: number[];
   terrainPaintDataUrl?: string | null;
+  hidden?: boolean;
+  locked?: boolean;
+  groupId?: string | null;
 }
 
 export interface SceneLight3d {
@@ -107,6 +120,9 @@ export interface SceneLight3d {
   angleDeg: number;
   penumbra: number;
   flicker?: LightFlickerConfig;
+  hidden?: boolean;
+  locked?: boolean;
+  groupId?: string | null;
 }
 
 export interface SceneText3d {
@@ -127,6 +143,9 @@ export interface SceneText3d {
   orientation: TextOrientationMode;
   showOnMinimap: boolean;
   showInWalk: boolean;
+  hidden?: boolean;
+  locked?: boolean;
+  groupId?: string | null;
 }
 
 export interface EnvironmentLightingState {

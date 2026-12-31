@@ -13,8 +13,9 @@ export function collectSolidSceneObjects(
 ): THREE.Object3D[] {
   const solids: THREE.Object3D[] = [];
   for (const obj of objects) {
+    if (obj.hidden) continue;
     const node = objectMap.get(obj.id);
-    if (node) solids.push(node);
+    if (node && node.visible) solids.push(node);
   }
   return solids;
 }

@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Modal } from '../../../shared/components/Modal';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
 import { sanitizeExportBaseName, triggerFileDownload } from '../export/export3dEngine';
+import { filterVisibleObjects, filterVisibleTexts } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import { MinimapCameraColumn } from './MinimapCameraColumn';
 import { computeSceneElevationRange } from './minimapCamera';
@@ -26,6 +27,10 @@ export function ExportMinimapModal() {
   const projectName = useLevel3dStore((state) => state.projectName);
   const objects = useLevel3dStore((state) => state.objects);
   const texts = useLevel3dStore((state) => state.texts);
+  const groups = useLevel3dStore((state) => state.groups);
+
+  const visibleObjects = useMemo(() => filterVisibleObjects(objects, groups), [objects, groups]);
+  const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
 
   const [settings, setSettings] = useState<MinimapSettings>(() =>
     createDefaultMinimapSettings('level'),
@@ -52,7 +57,7 @@ export function ExportMinimapModal() {
       return;
     }
     const defaults = createDefaultMinimapSettings(sanitizeExportBaseName(projectName, 'level'));
-    const range = computeSceneElevationRange(objects, texts);
+    const range = computeSceneElevationRange(visibleObjects, visibleTexts);
     setSettings({ ...defaults, minY: range.minY, maxY: range.maxY });
   }, [isOpen, projectName, revokePreview]);
 
@@ -62,7 +67,7 @@ export function ExportMinimapModal() {
     setIsRendering(true);
 
     const timer = window.setTimeout(() => {
-      void renderMinimapOutput(objects, settings, texts)
+      void renderMinimapOutput(visibleObjects, settings, visibleTexts)
         .then((next) => {
           if (reqIdRef.current !== reqId) {
             URL.revokeObjectURL(next.previewUrl);
@@ -82,7 +87,7 @@ export function ExportMinimapModal() {
     }, PREVIEW_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [isOpen, objects, texts, settings, refreshTick, revokePreview, showToast, t]);
+  }, [isOpen, visibleObjects, visibleTexts, settings, refreshTick, revokePreview, showToast, t]);
 
   useEffect(
     () => () => {
@@ -119,7 +124,7 @@ export function ExportMinimapModal() {
         <MinimapCameraColumn
           settings={settings}
           onUpdate={handleUpdate}
-          onFitY={() => handleUpdate(computeSceneElevationRange(objects, texts))}
+          onFitY={() => handleUpdate(computeSceneElevationRange(visibleObjects, visibleTexts))}
         />
 
         <div className="border-t border-border pt-3 md:border-t-0 md:border-l md:pt-0 md:pl-4">

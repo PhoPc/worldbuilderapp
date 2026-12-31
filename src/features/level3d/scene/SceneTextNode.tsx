@@ -12,7 +12,7 @@ interface SceneTextNodeProps {
   isWalkMode: boolean;
   accentColor: string;
   registerSceneNode: (id: string, node: THREE.Object3D | null) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, shiftKey: boolean) => void;
 }
 
 export const SceneTextNode = memo(function SceneTextNode({
@@ -119,7 +119,7 @@ export const SceneTextNode = memo(function SceneTextNode({
         userData={{ id: item.id, kind: 'text3d' }}
         onClick={(event) => {
           event.stopPropagation();
-          onSelect(item.id);
+          onSelect(item.id, Boolean(event.shiftKey));
         }}
       />
       {isSelected && edgesGeo && (

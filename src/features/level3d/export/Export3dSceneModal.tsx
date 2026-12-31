@@ -1,8 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useMemo, useEffect, useState } from 'react';
 import { Box, Download, Loader2 } from 'lucide-react';
 import { Modal } from '../../../shared/components/Modal';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
+import {
+  filterVisibleLights,
+  filterVisibleObjects,
+  filterVisibleTexts,
+} from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import {
   buildSceneLayoutJson,
@@ -21,8 +26,13 @@ export function Export3dSceneModal() {
   const objects = useLevel3dStore((state) => state.objects);
   const lights = useLevel3dStore((state) => state.lights);
   const texts = useLevel3dStore((state) => state.texts);
+  const groups = useLevel3dStore((state) => state.groups);
   const environment = useLevel3dStore((state) => state.environment);
   const customAssets = useLevel3dStore((state) => state.customAssets);
+
+  const visibleObjects = useMemo(() => filterVisibleObjects(objects, groups), [objects, groups]);
+  const visibleLights = useMemo(() => filterVisibleLights(lights, groups), [lights, groups]);
+  const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
 
   const [fileName, setFileName] = useState('level-export');
   const [includeJson, setIncludeJson] = useState(true);
@@ -34,17 +44,17 @@ export function Export3dSceneModal() {
     }
   }, [isOpen, projectName]);
 
-  const primitiveCount = objects.filter((item) => item.kind !== 'custom').length;
-  const customCount = objects.filter((item) => item.kind === 'custom').length;
+  const primitiveCount = visibleObjects.filter((item) => item.kind !== 'custom').length;
+  const customCount = visibleObjects.filter((item) => item.kind === 'custom').length;
 
   const handleExport = async () => {
     const baseName = sanitizeExportBaseName(fileName, 'level-export');
     setIsExporting(true);
     try {
-      const glbBlob = await exportSceneToGlb(objects, texts);
+      const glbBlob = await exportSceneToGlb(visibleObjects, visibleTexts);
       triggerFileDownload(glbBlob, `${baseName}.glb`);
       if (includeJson) {
-        const jsonText = buildSceneLayoutJson(projectName, objects, customAssets, lights, environment, texts);
+        const jsonText = buildSceneLayoutJson(projectName, visibleObjects, customAssets, visibleLights, environment, visibleTexts);
         triggerFileDownload(new Blob([jsonText], { type: 'application/json' }), `${baseName}.json`);
       }
       showToast(
@@ -71,7 +81,7 @@ export function Export3dSceneModal() {
             <p className="font-semibold text-foreground">{t('export3d.summaryTitle')}</p>
             <p className="text-[11px] text-muted">
               {t('export3d.summaryStats', {
-                total: objects.length,
+                total: visibleObjects.length,
                 primitives: primitiveCount,
                 custom: customCount,
               })}
@@ -118,7 +128,7 @@ export function Export3dSceneModal() {
           </button>
           <button
             type="button"
-            disabled={isExporting || objects.length === 0}
+            disabled={isExporting || visibleObjects.length === 0}
             onClick={() => void handleExport()}
             className="flex h-8 items-center gap-1.5 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
           >

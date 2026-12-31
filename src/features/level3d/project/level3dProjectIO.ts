@@ -30,6 +30,7 @@ import { useLevel3dStore } from '../store/useLevel3dStore';
 import type {
   CustomAsset3d,
   EnvironmentLightingState,
+  Level3dGroup,
   SceneLight3d,
   SceneObject3d,
   SceneText3d,
@@ -40,6 +41,7 @@ interface Level3dManifest extends ProjectManifestBase {
   objects: SceneObject3d[];
   lights: SceneLight3d[];
   texts?: SceneText3d[];
+  groups?: Level3dGroup[];
   environment: EnvironmentLightingState;
   snapEnabled: boolean;
   stepScale: number;
@@ -142,6 +144,7 @@ export async function serializeLevel3dProject(): Promise<{
     objects: cleanObjects,
     lights: s.lights,
     texts: s.texts,
+    groups: s.groups,
     environment: s.environment,
     snapEnabled: s.snapEnabled,
     stepScale: s.stepScale,
@@ -200,23 +203,42 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
     );
   }
 
+  const restoredGroups: Level3dGroup[] = Array.isArray(manifest.groups)
+    ? manifest.groups.map((g) => ({
+        id: g.id,
+        name: g.name,
+        collapsed: g.collapsed ?? false,
+        hidden: g.hidden ?? false,
+        locked: g.locked ?? false,
+      }))
+    : [];
+  const validGroupIds = new Set(restoredGroups.map((g) => g.id));
+  const normFlags = <T extends { hidden?: boolean; locked?: boolean; groupId?: string | null }>(item: T) => ({
+    hidden: item.hidden ?? false,
+    locked: item.locked ?? false,
+    groupId: item.groupId && validGroupIds.has(item.groupId) ? item.groupId : null,
+  });
+
   const restoredObjects: SceneObject3d[] = [];
   for (const obj of manifest.objects ?? []) {
     if (obj.kind === 'terrain' && (manifest.terrainPaintIds ?? []).includes(obj.id)) {
       const paintBlob = await readZipBlob(zip, `assets/terrain/${obj.id}.paint.png`);
       if (paintBlob) {
-        restoredObjects.push({ ...obj, terrainPaintDataUrl: await blobToDataUrl(paintBlob) });
+        restoredObjects.push({ ...obj, ...normFlags(obj), terrainPaintDataUrl: await blobToDataUrl(paintBlob) });
         continue;
       }
     }
-    restoredObjects.push(obj);
+    restoredObjects.push({ ...obj, ...normFlags(obj) });
   }
+
+  const restoredLights = (manifest.lights ?? []).map((l) => ({ ...l, ...normFlags(l) }));
 
   const restoredTexts = (manifest.texts ?? []).map((tx) => {
     // Legacy pre-Phase-A saves stored showOnMinimap: false by default without showOutline
     const isLegacyText = tx.showOutline === undefined;
     return {
       ...tx,
+      ...normFlags(tx),
       showOnMinimap: isLegacyText ? true : (tx.showOnMinimap ?? true),
       showOutline: tx.showOutline ?? true,
     };
@@ -226,8 +248,9 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
     projectId: manifest.projectId,
     projectName: manifest.projectName,
     objects: restoredObjects,
-    lights: manifest.lights ?? [],
+    lights: restoredLights,
     texts: restoredTexts,
+    groups: restoredGroups,
     environment: manifest.environment ?? { ...DEFAULT_ENVIRONMENT_LIGHTING },
     textures: restoredTextures,
     fonts: restoredFonts,

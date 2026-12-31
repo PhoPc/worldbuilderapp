@@ -1,5 +1,16 @@
 import { useAppStore } from '../../../shared/store/useAppStore';
-import type { EnvironmentLightingState, SceneLight3d, SceneObject3d, SceneText3d } from '../types';
+import type {
+  EnvironmentLightingState,
+  Level3dGroup,
+  SceneLight3d,
+  SceneObject3d,
+  SceneText3d,
+} from '../types';
+
+export type BatchItemPatch =
+  | { kind: 'object'; id: string; before: Partial<SceneObject3d>; after: Partial<SceneObject3d> }
+  | { kind: 'light'; id: string; before: Partial<SceneLight3d>; after: Partial<SceneLight3d> }
+  | { kind: 'text'; id: string; before: Partial<SceneText3d>; after: Partial<SceneText3d> };
 
 export type Level3dCommand =
   | { type: 'add-object'; object: SceneObject3d; prevSelectedId: string | null }
@@ -11,7 +22,36 @@ export type Level3dCommand =
   | { type: 'add-text'; text: SceneText3d; prevSelectedTextId: string | null }
   | { type: 'remove-text'; text: SceneText3d; index: number; prevSelectedTextId: string | null }
   | { type: 'update-text'; textId: string; before: Partial<SceneText3d>; after: Partial<SceneText3d> }
-  | { type: 'update-environment'; before: EnvironmentLightingState; after: EnvironmentLightingState };
+  | { type: 'update-environment'; before: EnvironmentLightingState; after: EnvironmentLightingState }
+  | { type: 'update-groups'; before: Level3dGroup[]; after: Level3dGroup[] }
+  | {
+      type: 'batch-update';
+      patches: BatchItemPatch[];
+      groupsBefore?: Level3dGroup[];
+      groupsAfter?: Level3dGroup[];
+      prevSelectedIds?: string[];
+      nextSelectedIds?: string[];
+    }
+  | {
+      type: 'batch-add';
+      objects: SceneObject3d[];
+      lights: SceneLight3d[];
+      texts: SceneText3d[];
+      groupsBefore: Level3dGroup[];
+      groupsAfter: Level3dGroup[];
+      prevSelectedIds: string[];
+      nextSelectedIds: string[];
+    }
+  | {
+      type: 'batch-remove';
+      objects: Array<{ item: SceneObject3d; index: number }>;
+      lights: Array<{ item: SceneLight3d; index: number }>;
+      texts: Array<{ item: SceneText3d; index: number }>;
+      groupsBefore: Level3dGroup[];
+      groupsAfter: Level3dGroup[];
+      prevSelectedIds: string[];
+      nextSelectedIds: string[];
+    };
 
 let undoStack: Level3dCommand[] = [];
 let redoStack: Level3dCommand[] = [];

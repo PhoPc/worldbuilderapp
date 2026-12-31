@@ -1,11 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Canvas } from '@react-three/fiber';
 import type * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
-import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
+import { useAppStore } from '../../../shared/store/useAppStore';
+import {
+  filterVisibleLights,
+  filterVisibleObjects,
+  filterVisibleTexts,
+  findSceneItemById,
+  isGroupLocked,
+  isItemEffectivelyLocked,
+} from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
-import type { LightKind, PrimitiveKind } from '../types';
 import { CamRotationGizmo, type CamRotationGizmoHandle } from './CamRotationGizmo';
 import { FreeCameraController } from './FreeCameraController';
 import { SceneLightNode } from './SceneLightNode';
@@ -14,15 +21,12 @@ import { SceneRig, type GroundRaycastHandle, type ScenePalette } from './SceneRi
 import { SceneTextNode } from './SceneTextNode';
 import { TerrainSculptController } from './TerrainSculptController';
 import { TransformGizmoController } from './TransformGizmoController';
+import { canAcceptViewportDrop, handleViewportDrop, LEVEL3D_DND_MIME, LEVEL3D_PREFAB_MIME } from './viewportDropHelper';
+import { ViewportStatusBar } from './ViewportStatusBar';
 import { WalkHudOverlay } from './WalkHudOverlay';
 import { WalkModeController } from './WalkModeController';
 
-export const LEVEL3D_DND_MIME = 'application/x-wb-level3d-item';
-
-type DragItemPayload =
-  | { type: 'primitive'; kind: PrimitiveKind; label: string }
-  | { type: 'light'; kind: LightKind; label: string }
-  | { type: 'text'; label: string };
+export { LEVEL3D_DND_MIME, LEVEL3D_PREFAB_MIME };
 
 function readScenePalette(): ScenePalette {
   const styles = getComputedStyle(document.documentElement);
@@ -37,23 +41,25 @@ function readScenePalette(): ScenePalette {
 export function Level3dViewport() {
   const { t } = useTranslation();
   const theme = useAppStore((state) => state.preferences.theme);
+  const showToast = useAppStore((state) => state.showToast);
 
   const objects = useLevel3dStore((state) => state.objects);
   const lights = useLevel3dStore((state) => state.lights);
   const texts = useLevel3dStore((state) => state.texts);
-  const selectedObjectId = useLevel3dStore((state) => state.selectedObjectId);
-  const selectedLightId = useLevel3dStore((state) => state.selectedLightId);
-  const selectedTextId = useLevel3dStore((state) => state.selectedTextId);
+  const groups = useLevel3dStore((state) => state.groups);
+  const selectedIds = useLevel3dStore((state) => state.selectedIds);
+  const selectedId = useLevel3dStore((state) => state.selectedId);
   const cameraMode = useLevel3dStore((state) => state.cameraMode);
   const snapEnabled = useLevel3dStore((state) => state.snapEnabled);
   const stepScale = useLevel3dStore((state) => state.stepScale);
-  const selectObject = useLevel3dStore((state) => state.selectObject);
-  const selectLight = useLevel3dStore((state) => state.selectLight);
-  const selectText = useLevel3dStore((state) => state.selectText);
+  const toggleSelectItem = useLevel3dStore((state) => state.toggleSelectItem);
+  const selectGroup = useLevel3dStore((state) => state.selectGroup);
+  const clearSelection = useLevel3dStore((state) => state.clearSelection);
   const addPrimitive = useLevel3dStore((state) => state.addPrimitive);
   const addLight = useLevel3dStore((state) => state.addLight);
   const addTextLabel = useLevel3dStore((state) => state.addTextLabel);
   const addCustomObjectInstance = useLevel3dStore((state) => state.addCustomObjectInstance);
+  const spawnPrefab = useLevel3dStore((state) => state.spawnPrefab);
   const requestCameraPreset = useLevel3dStore((state) => state.requestCameraPreset);
   const enterWalkMode = useLevel3dStore((state) => state.enterWalkMode);
   const exitWalkMode = useLevel3dStore((state) => state.exitWalkMode);
@@ -77,6 +83,11 @@ export function Level3dViewport() {
 
   useEffect(() => { setPalette(readScenePalette()); }, [theme]);
 
+  const visibleObjects = useMemo(() => filterVisibleObjects(objects, groups), [objects, groups]);
+  const visibleLights = useMemo(() => filterVisibleLights(lights, groups), [lights, groups]);
+  const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
   const registerSceneNode = useCallback((id: string, node: THREE.Object3D | null) => {
     const map = objectMapRef.current;
     const prev = map.get(id) ?? null;
@@ -86,14 +97,8 @@ export function Level3dViewport() {
     setSceneRefRevision((v) => v + 1);
   }, []);
 
-  const handleContextLost = useCallback((e: Event) => {
-    e.preventDefault();
-    setWebglLost(true);
-  }, []);
-
-  const handleContextRestored = useCallback(() => {
-    setWebglLost(false);
-  }, []);
+  const handleContextLost = useCallback((e: Event) => { e.preventDefault(); setWebglLost(true); }, []);
+  const handleContextRestored = useCallback(() => { setWebglLost(false); }, []);
 
   useEffect(() => {
     return () => {
@@ -116,112 +121,70 @@ export function Level3dViewport() {
     return true;
   }, [cameraMode]);
 
-  const handleSelectObject = useCallback((id: string) => {
+  const handleViewportSelect = useCallback((id: string, shiftKey: boolean) => {
     if (!canSelectFromClick()) return;
-    selectObject(id);
-  }, [canSelectFromClick, selectObject]);
-
-  const handleSelectLight = useCallback((id: string) => {
-    if (!canSelectFromClick()) return;
-    selectLight(id);
-  }, [canSelectFromClick, selectLight]);
-
-  const handleSelectText = useCallback((id: string) => {
-    if (!canSelectFromClick()) return;
-    selectText(id);
-  }, [canSelectFromClick, selectText]);
+    const st = useLevel3dStore.getState();
+    const found = findSceneItemById(id, st.objects, st.lights, st.texts);
+    if (!found || isItemEffectivelyLocked(found.item, st.groups)) return;
+    const gid = found.item.groupId ?? null;
+    if (gid && !isGroupLocked(gid, st.groups) && !shiftKey) {
+      selectGroup(gid, false);
+      return;
+    }
+    toggleSelectItem(id, shiftKey);
+  }, [canSelectFromClick, selectGroup, toggleSelectItem]);
 
   const handlePointerMissed = useCallback(() => {
     if (!canSelectFromClick()) return;
-    selectObject(null);
-  }, [canSelectFromClick, selectObject]);
+    clearSelection();
+  }, [canSelectFromClick, clearSelection]);
 
   useEffect(() => {
     if (!isDraggingPegman) return;
     const onMove = (event: PointerEvent) => {
       pegmanDragMovedRef.current = true;
-      const hit = raycastRef.current?.raycastSurface(event.clientX, event.clientY) ?? null;
-      setPegmanHoverPoint(hit);
+      setPegmanHoverPoint(raycastRef.current?.raycastSurface(event.clientX, event.clientY) ?? null);
     };
     const onUp = (event: PointerEvent) => {
       setIsDraggingPegman(false);
       const hit = raycastRef.current?.raycastSurface(event.clientX, event.clientY);
       setPegmanHoverPoint(null);
-      if (pegmanDragMovedRef.current && hit) {
-        enterWalkMode({ x: hit.x, y: Math.max(0, hit.y), z: hit.z });
-      }
+      if (pegmanDragMovedRef.current && hit) enterWalkMode({ x: hit.x, y: Math.max(0, hit.y), z: hit.z });
     };
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-    };
+    return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
   }, [enterWalkMode, isDraggingPegman]);
 
-  const handleDropItem = (event: React.DragEvent<HTMLElement>) => {
-    const snap = (v: number) => (snapEnabled ? Math.round(v / stepScale) * stepScale : v);
-    const computePos = () => {
-      const hit =
-        raycastRef.current?.raycastSurface(event.clientX, event.clientY) ??
-        raycastRef.current?.projectToGround(event.clientX, event.clientY) ??
-        null;
-      return hit ? { x: snap(hit.x), y: Math.max(0, hit.y), z: snap(hit.z) } : undefined;
-    };
-
-    const plain = event.dataTransfer.getData('text/plain');
-    const assetId = event.dataTransfer.getData('application/x-wb-custom-asset-id') || (plain.startsWith('wb3d-asset:') ? plain.slice(11) : '');
-    if (assetId) {
-      event.preventDefault();
-      addCustomObjectInstance(assetId, computePos());
-      return;
-    }
-
-    const rawItem = event.dataTransfer.getData(LEVEL3D_DND_MIME) || (plain.startsWith('wb3d-item:') ? plain.slice(10) : '');
-    if (!rawItem) return;
-    event.preventDefault();
-    try {
-      const payload = JSON.parse(rawItem) as DragItemPayload;
-      const pos = computePos();
-      if (payload.type === 'primitive') addPrimitive(payload.kind, payload.label, pos);
-      else if (payload.type === 'light') addLight(payload.kind, payload.label, pos);
-      else if (payload.type === 'text') addTextLabel(payload.label, pos);
-    } catch {
-      // Ignore malformed drag payload
-    }
-  };
-
   const isWalk = cameraMode === 'walk';
-  const activeName =
-    objects.find((i) => i.id === selectedObjectId)?.name ??
-    lights.find((i) => i.id === selectedLightId)?.name ??
-    texts.find((i) => i.id === selectedTextId)?.name ?? null;
-  const camLabel =
-    cameraMode === 'perspective' ? t('level3d.camPerspective')
-      : cameraMode === 'orthographic' ? t('level3d.camOrthographic')
-        : cameraMode === 'free' ? t('level3d.camFree')
-          : t('level3d.walkModeActive');
+  const activeName = useMemo(() => {
+    if (!selectedId) return null;
+    return findSceneItemById(selectedId, objects, lights, texts)?.item.name ?? null;
+  }, [lights, objects, selectedId, texts]);
 
   return (
     <main
       className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden bg-canvas"
       onDragOver={(event) => {
-        const types = event.dataTransfer.types;
-        if (types.includes('application/x-wb-custom-asset-id') || types.includes(LEVEL3D_DND_MIME) || types.includes('text/plain')) {
+        if (canAcceptViewportDrop(event.dataTransfer)) {
           event.preventDefault();
           event.dataTransfer.dropEffect = 'copy';
         }
       }}
-      onDrop={handleDropItem}
+      onDrop={(event) =>
+        handleViewportDrop(event, {
+          snapEnabled, stepScale, raycastRef,
+          addPrimitive, addLight, addTextLabel, addCustomObjectInstance, spawnPrefab,
+          onMissingPrefabAssets: (names) => showToast(t('prefabs.missingAssetsWarning', { names: names.join(', ') })),
+        })
+      }
       onPointerDown={(event) => {
         pointerDownPosRef.current = { x: event.clientX, y: event.clientY };
         wasOrbitDragRef.current = false;
       }}
       onPointerUp={(event) => {
         const start = pointerDownPosRef.current; pointerDownPosRef.current = null;
-        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) {
-          wasOrbitDragRef.current = true;
-        }
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 5) wasOrbitDragRef.current = true;
       }}
     >
       <Canvas
@@ -241,39 +204,23 @@ export function Level3dViewport() {
         <FreeCameraController enabled={cameraMode === 'free'} onCameraBasisChange={handleCameraBasisChange} />
         <WalkModeController enabled={isWalk} objectMapRef={objectMapRef} />
 
-        {objects.map((obj) => (
-          <SceneObjectMesh key={obj.id} object={obj} isSelected={!isWalk && obj.id === selectedObjectId} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleSelectObject} />
+        {visibleObjects.map((obj) => (
+          <SceneObjectMesh key={obj.id} object={obj} isSelected={!isWalk && selectedIdSet.has(obj.id)} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
-        {lights.map((light) => (
-          <SceneLightNode key={light.id} light={light} isSelected={!isWalk && light.id === selectedLightId} hideHelpers={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleSelectLight} />
+        {visibleLights.map((light) => (
+          <SceneLightNode key={light.id} light={light} isSelected={!isWalk && selectedIdSet.has(light.id)} hideHelpers={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
-        {texts.map((item) => (
-          <SceneTextNode key={item.id} item={item} isSelected={!isWalk && item.id === selectedTextId} isWalkMode={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleSelectText} />
+        {visibleTexts.map((item) => (
+          <SceneTextNode key={item.id} item={item} isSelected={!isWalk && selectedIdSet.has(item.id)} isWalkMode={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
         <TerrainSculptController objectMapRef={objectMapRef} orbitRef={orbitRef} isTransformingRef={isTransformingRef} lastTransformEndRef={lastTransformEndRef} />
         <TransformGizmoController objectMapRef={objectMapRef} sceneRefRevision={sceneRefRevision} orbitRef={orbitRef} isTransformingRef={isTransformingRef} lastTransformEndRef={lastTransformEndRef} />
       </Canvas>
 
-      {webglLost && (
-        <div className="absolute inset-0 z-30 flex items-center justify-center bg-canvas/90 p-6 backdrop-blur-sm">
-          <div className="max-w-sm space-y-2 rounded-[6px] border border-danger/40 bg-panel p-5 text-center">
-            <h3 className="text-sm font-semibold text-foreground">{t('level3d.webglLostTitle')}</h3>
-            <p className="text-xs text-muted">{t('level3d.webglLostBody')}</p>
-            <button type="button" onClick={() => window.location.reload()} className="mt-2 h-8 rounded-[4px] bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
-              {t('common.reload')}
-            </button>
-          </div>
-        </div>
-      )}
-
       <WalkHudOverlay
         cameraMode={cameraMode}
         isDraggingPegman={isDraggingPegman}
-        onStartPegmanDrag={(event) => {
-          event.preventDefault();
-          pegmanDragMovedRef.current = false;
-          setIsDraggingPegman(true);
-        }}
+        onStartPegmanDrag={(event) => { event.preventDefault(); pegmanDragMovedRef.current = false; setIsDraggingPegman(true); }}
         onClickWalk={() => {
           if (pegmanDragMovedRef.current) return;
           const target = raycastRef.current?.getOrbitTarget();
@@ -284,16 +231,15 @@ export function Level3dViewport() {
 
       {!isWalk && <CamRotationGizmo ref={gizmoRef} onSelectPreset={requestCameraPreset} />}
 
-      <div className="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2 rounded-[4px] border border-border-strong bg-panel/92 px-2.5 py-1 font-mono text-[11px] text-muted backdrop-blur-md">
-        <span>{t('level3d.worldScale')}</span>
-        <span className="text-subtle">•</span>
-        <span>{t('level3d.objectCount', { count: objects.length })}</span>
-        <span className="text-subtle">•</span>
-        <span>{camLabel}</span>
-        {cameraMode === 'free' && (<><span className="text-subtle">•</span><span>{t('level3d.freeFlyHint')}</span></>)}
-        {snapEnabled && !isWalk && (<><span className="text-subtle">•</span><span>{t('level3d.snap')}: {stepScale}{t('common.meters')}</span></>)}
-        {activeName && !isWalk && (<><span className="text-subtle">•</span><span className="font-sans text-foreground">{activeName}</span></>)}
-      </div>
+      <ViewportStatusBar
+        webglLost={webglLost}
+        objectCount={objects.length}
+        cameraMode={cameraMode}
+        snapEnabled={snapEnabled}
+        stepScale={stepScale}
+        selectedCount={selectedIds.length}
+        activeName={activeName}
+      />
     </main>
   );
 }

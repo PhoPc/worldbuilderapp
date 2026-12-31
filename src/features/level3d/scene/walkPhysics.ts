@@ -72,7 +72,7 @@ export function collectWalkCollisionCache(
 
   for (let i = 0; i < objects.length; i += 1) {
     const obj = objects[i]!;
-    // Terrain uses O(1) bilinear height sampling instead of triangle raycasting
+    if (obj.hidden) continue;
     if (obj.kind === 'terrain') {
       terrains.push(obj);
       continue;

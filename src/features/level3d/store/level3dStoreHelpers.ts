@@ -1,5 +1,14 @@
 import { clampVec3Scale, MIN_UV_TILE_SCALE } from '../primitives/primitiveGeometry';
-import type { EnvironmentLightingState, SceneLight3d, SceneObject3d, SceneText3d, Vec3 } from '../types';
+import type {
+  EnvironmentLightingState,
+  Level3dGroup,
+  SceneLight3d,
+  SceneObject3d,
+  SceneText3d,
+  Vec3,
+} from '../types';
+import { applyBatchLevel3dCommand } from './level3dBatchActions';
+import { syncPrimarySelection } from './level3dGroupHelpers';
 import type { Level3dCommand } from './level3dHistory';
 import { cloneMorphParams, cloneSceneText3d, normalizeTextPatch } from './level3dTextHelpers';
 
@@ -109,6 +118,9 @@ export interface Level3dHistorySlice {
   selectedLightId: string | null;
   texts: SceneText3d[];
   selectedTextId: string | null;
+  selectedIds: string[];
+  selectedId: string | null;
+  groups: Level3dGroup[];
   environment: EnvironmentLightingState;
 }
 
@@ -117,61 +129,81 @@ export function applyLevel3dCommand(
   command: Level3dCommand,
   direction: 'undo' | 'redo',
 ): Partial<Level3dHistorySlice> {
+  if (
+    command.type === 'update-groups' ||
+    command.type === 'batch-update' ||
+    command.type === 'batch-add' ||
+    command.type === 'batch-remove'
+  ) {
+    return applyBatchLevel3dCommand(slice, command, direction);
+  }
   if (command.type === 'add-object') {
-    return direction === 'undo'
-      ? { objects: slice.objects.filter((o) => o.id !== command.object.id), selectedObjectId: command.prevSelectedId }
-      : { objects: [...slice.objects, cloneSceneObject3d(command.object)], selectedObjectId: command.object.id, selectedLightId: null };
+    const objects =
+      direction === 'undo'
+        ? slice.objects.filter((o) => o.id !== command.object.id)
+        : [...slice.objects, cloneSceneObject3d(command.object)];
+    const rawIds =
+      direction === 'undo' ? (command.prevSelectedId ? [command.prevSelectedId] : []) : [command.object.id];
+    return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts) };
   }
   if (command.type === 'remove-object') {
     if (direction === 'undo') {
-      const next = [...slice.objects];
-      next.splice(Math.min(command.index, next.length), 0, cloneSceneObject3d(command.object));
-      return { objects: next, selectedObjectId: command.prevSelectedId, selectedLightId: null };
+      const objects = [...slice.objects];
+      objects.splice(Math.min(command.index, objects.length), 0, cloneSceneObject3d(command.object));
+      const rawIds = command.prevSelectedId ? [command.prevSelectedId] : [];
+      return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts) };
     }
-    return {
-      objects: slice.objects.filter((o) => o.id !== command.object.id),
-      selectedObjectId: slice.selectedObjectId === command.object.id ? null : slice.selectedObjectId,
-    };
+    const objects = slice.objects.filter((o) => o.id !== command.object.id);
+    const rawIds = slice.selectedIds.filter((id) => id !== command.object.id);
+    return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts) };
   }
   if (command.type === 'update-object') {
     const patch = direction === 'undo' ? command.before : command.after;
     return { objects: slice.objects.map((o) => (o.id === command.objectId ? { ...o, ...normalizeObjectPatch(patch) } : o)) };
   }
   if (command.type === 'add-light') {
-    return direction === 'undo'
-      ? { lights: slice.lights.filter((l) => l.id !== command.light.id), selectedLightId: command.prevSelectedLightId }
-      : { lights: [...slice.lights, cloneSceneLight3d(command.light)], selectedLightId: command.light.id, selectedObjectId: null };
+    const lights =
+      direction === 'undo'
+        ? slice.lights.filter((l) => l.id !== command.light.id)
+        : [...slice.lights, cloneSceneLight3d(command.light)];
+    const rawIds =
+      direction === 'undo' ? (command.prevSelectedLightId ? [command.prevSelectedLightId] : []) : [command.light.id];
+    return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts) };
   }
   if (command.type === 'remove-light') {
     if (direction === 'undo') {
-      const next = [...slice.lights];
-      next.splice(Math.min(command.index, next.length), 0, cloneSceneLight3d(command.light));
-      return { lights: next, selectedLightId: command.prevSelectedLightId, selectedObjectId: null };
+      const lights = [...slice.lights];
+      lights.splice(Math.min(command.index, lights.length), 0, cloneSceneLight3d(command.light));
+      const rawIds = command.prevSelectedLightId ? [command.prevSelectedLightId] : [];
+      return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts) };
     }
-    return {
-      lights: slice.lights.filter((l) => l.id !== command.light.id),
-      selectedLightId: slice.selectedLightId === command.light.id ? null : slice.selectedLightId,
-    };
+    const lights = slice.lights.filter((l) => l.id !== command.light.id);
+    const rawIds = slice.selectedIds.filter((id) => id !== command.light.id);
+    return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts) };
   }
   if (command.type === 'update-light') {
     const patch = direction === 'undo' ? command.before : command.after;
     return { lights: slice.lights.map((l) => (l.id === command.lightId ? { ...l, ...normalizeLightPatch(patch) } : l)) };
   }
   if (command.type === 'add-text') {
-    return direction === 'undo'
-      ? { texts: slice.texts.filter((t) => t.id !== command.text.id), selectedTextId: command.prevSelectedTextId }
-      : { texts: [...slice.texts, cloneSceneText3d(command.text)], selectedTextId: command.text.id, selectedObjectId: null, selectedLightId: null };
+    const texts =
+      direction === 'undo'
+        ? slice.texts.filter((t) => t.id !== command.text.id)
+        : [...slice.texts, cloneSceneText3d(command.text)];
+    const rawIds =
+      direction === 'undo' ? (command.prevSelectedTextId ? [command.prevSelectedTextId] : []) : [command.text.id];
+    return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts) };
   }
   if (command.type === 'remove-text') {
     if (direction === 'undo') {
-      const next = [...slice.texts];
-      next.splice(Math.min(command.index, next.length), 0, cloneSceneText3d(command.text));
-      return { texts: next, selectedTextId: command.prevSelectedTextId, selectedObjectId: null, selectedLightId: null };
+      const texts = [...slice.texts];
+      texts.splice(Math.min(command.index, texts.length), 0, cloneSceneText3d(command.text));
+      const rawIds = command.prevSelectedTextId ? [command.prevSelectedTextId] : [];
+      return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts) };
     }
-    return {
-      texts: slice.texts.filter((t) => t.id !== command.text.id),
-      selectedTextId: slice.selectedTextId === command.text.id ? null : slice.selectedTextId,
-    };
+    const texts = slice.texts.filter((t) => t.id !== command.text.id);
+    const rawIds = slice.selectedIds.filter((id) => id !== command.text.id);
+    return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts) };
   }
   if (command.type === 'update-text') {
     const patch = direction === 'undo' ? command.before : command.after;
