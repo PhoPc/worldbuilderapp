@@ -85,6 +85,7 @@ export interface Level3dState {
 
   initNewProject: (name: string, id?: string) => void;
   hydrateProject: (snapshot: HydrateLevel3dSnapshot) => void;
+  applyBridgeScene: (objects: SceneObject3d[], groups: Level3dGroup[]) => void;
   markClean: (projectId?: string, projectName?: string) => void;
   setActiveTool: (tool: TransformTool) => void;
   setTerrainToolTab: (tab: TerrainToolTab) => void;
@@ -191,6 +192,7 @@ export interface Level3dState {
   setSelectedUvTileScale: (value: number) => void;
   setSelectedMinimapTag: (tag: MinimapTag) => void;
   requestCameraPreset: (preset: CameraViewPreset) => void;
+  requestCameraFocus: (target: Vec3, radius: number) => void;
   focusSelected: () => void;
   undo: () => void;
   redo: () => void;

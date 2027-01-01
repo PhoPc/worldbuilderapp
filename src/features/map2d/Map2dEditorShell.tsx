@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import type { Map2dTo3dPayload } from '../../shared/bridge/mapTo3dBridgeTypes';
 import { eventMatchesBinding } from '../../shared/storage/keybindingsStorage';
 import { useAppStore } from '../../shared/store/useAppStore';
+import { ElevateTo3dModal } from './bridge/ElevateTo3dModal';
 import { Map2dViewport } from './canvas/Map2dViewport';
 import { Export2dModal } from './export/Export2dModal';
 import { Map2dLeftTools } from './panels/Map2dLeftTools';
@@ -8,13 +10,17 @@ import { Map2dRightPanel } from './panels/Map2dRightPanel';
 import { Map2dTopBar, type Map2dTopBarProps } from './panels/Map2dTopBar';
 import { useMap2dStore } from './store/useMap2dStore';
 
+interface Map2dEditorShellProps extends Map2dTopBarProps {
+  onElevateTo3d: (payload: Map2dTo3dPayload) => void;
+}
+
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false;
   const tag = target.tagName;
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-export function Map2dEditorShell(props: Map2dTopBarProps) {
+export function Map2dEditorShell({ onElevateTo3d, ...topBarProps }: Map2dEditorShellProps) {
   const [isSpacePanning, setIsSpacePanning] = useState(false);
   const leftPanelOpen = useAppStore((state) => state.leftPanelOpen);
   const rightPanelOpen = useAppStore((state) => state.rightPanelOpen);
@@ -33,16 +39,16 @@ export function Map2dEditorShell(props: Map2dTopBarProps) {
 
       const kb = appState.keybindings;
       const store = useMap2dStore.getState();
-      if (store.isExportModalOpen) return;
+      if (store.isExportModalOpen || store.isElevate3dModalOpen) return;
 
       if (eventMatchesBinding(event, kb.saveAs)) {
         event.preventDefault();
-        props.onSaveAs();
+        topBarProps.onSaveAs();
         return;
       }
       if (eventMatchesBinding(event, kb.save)) {
         event.preventDefault();
-        props.onSave();
+        topBarProps.onSave();
         return;
       }
       if (event.code === 'Space' && !event.repeat) {
@@ -118,17 +124,18 @@ export function Map2dEditorShell(props: Map2dTopBarProps) {
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [props.onSave, props.onSaveAs]);
+  }, [topBarProps.onSave, topBarProps.onSaveAs]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-app text-foreground select-none">
-      <Map2dTopBar {...props} />
+      <Map2dTopBar {...topBarProps} />
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {leftPanelOpen && <Map2dLeftTools />}
         <Map2dViewport isSpacePanning={isSpacePanning} />
         {rightPanelOpen && <Map2dRightPanel />}
       </div>
       <Export2dModal />
+      <ElevateTo3dModal onConfirmElevate={onElevateTo3d} />
     </div>
   );
 }

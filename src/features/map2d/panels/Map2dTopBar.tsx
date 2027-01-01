@@ -1,4 +1,4 @@
-import { Download, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Redo2, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
+import { Box, Download, PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen, Redo2, Save, Undo2, ZoomIn, ZoomOut } from 'lucide-react';
 import { MainMenu } from '../../../shared/components/MainMenu';
 import { WindowControls } from '../../../shared/components/WindowControls';
 import { useAppStore } from '../../../shared/store/useAppStore';
@@ -43,6 +43,7 @@ export function Map2dTopBar({
   const undo = useMap2dStore((state) => state.undo);
   const redo = useMap2dStore((state) => state.redo);
   const openExportModal = useMap2dStore((state) => state.openExportModal);
+  const openElevate3dModal = useMap2dStore((state) => state.openElevate3dModal);
   const leftPanelOpen = useAppStore((state) => state.leftPanelOpen);
   const rightPanelOpen = useAppStore((state) => state.rightPanelOpen);
   const toggleLeftPanel = useAppStore((state) => state.toggleLeftPanel);
@@ -103,6 +104,17 @@ export function Map2dTopBar({
       <button type="button" onClick={openExportModal} className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] bg-accent px-2.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
         <Download className="h-3.5 w-3.5" />
         <span>{t('common.export')}</span>
+      </button>
+
+      <button
+        type="button"
+        data-testid="btn-elevate-3d"
+        onClick={openElevate3dModal}
+        title={t('bridge2d3d.modalTitle')}
+        className="flex h-7 shrink-0 items-center gap-1.5 rounded-[4px] border border-border-strong bg-surface px-2.5 text-xs font-medium text-foreground transition-colors hover:border-accent/60 hover:bg-hover"
+      >
+        <Box className="h-3.5 w-3.5 text-accent" />
+        <span>{t('bridge2d3d.topbarButton')}</span>
       </button>
 
       <div className="pointer-events-none h-5 w-px shrink-0 bg-border" />

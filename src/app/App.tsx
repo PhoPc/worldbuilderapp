@@ -5,6 +5,7 @@ import { Level3dEditorShell } from '../features/level3d/Level3dEditorShell';
 import { useLevel3dStore } from '../features/level3d/store/useLevel3dStore';
 import { Map2dEditorShell } from '../features/map2d/Map2dEditorShell';
 import { useMap2dStore } from '../features/map2d/store/useMap2dStore';
+import type { Map2dTo3dPayload } from '../shared/bridge/mapTo3dBridgeTypes';
 import { AboutModal } from '../shared/components/AboutModal';
 import { SettingsModal } from '../shared/components/SettingsModal';
 import { ToastContainer } from '../shared/components/ToastContainer';
@@ -15,6 +16,7 @@ import { clearActiveFileTarget } from '../shared/storage/fileSystemAccess';
 import { deleteSavedProject, getAutoSaveDraft, type AutoSaveRecord } from '../shared/storage/projectDb';
 import { useAppStore } from '../shared/store/useAppStore';
 import type { New2dMapPayload, ProjectType, RecentProject } from '../shared/types/app';
+import { backupMap2dDraftBeforeBridge, start3dProjectFromBridge } from './bridgeCoordinator';
 import {
   isActiveProjectDirty,
   openProjectFromDisk,
@@ -45,6 +47,7 @@ export function App() {
   const [unsavedMode, setUnsavedMode] = useState<'navigate' | 'exit'>('navigate');
   const [draft2d, setDraft2d] = useState<AutoSaveRecord | null>(null);
   const [draft3d, setDraft3d] = useState<AutoSaveRecord | null>(null);
+  const [pendingBridgePayload, setPendingBridgePayload] = useState<Map2dTo3dPayload | null>(null);
 
   // Dynamic window/tab title
   useEffect(() => {
@@ -208,6 +211,21 @@ export function App() {
     [t],
   );
 
+  const handleElevateTo3d = useCallback(
+    (payload: Map2dTo3dPayload) => {
+      guardUnsaved(() => {
+        void backupMap2dDraftBeforeBridge().finally(() => {
+          start3dProjectFromBridge(payload);
+          setPendingBridgePayload(payload);
+          setActiveView('level3d');
+        });
+      });
+    },
+    [guardUnsaved, setActiveView],
+  );
+
+  const handleBridgeConsumed = useCallback(() => setPendingBridgePayload(null), []);
+
   const editorMenuProps = {
     onNew2dProject: handleRequestNew2d,
     onNew3dProject: handleCreate3dLevel,
@@ -231,8 +249,14 @@ export function App() {
           onRestoreDraft={handleRestoreDraft}
         />
       )}
-      {activeView === 'map2d' && <Map2dEditorShell {...editorMenuProps} />}
-      {activeView === 'level3d' && <Level3dEditorShell {...editorMenuProps} />}
+      {activeView === 'map2d' && <Map2dEditorShell {...editorMenuProps} onElevateTo3d={handleElevateTo3d} />}
+      {activeView === 'level3d' && (
+        <Level3dEditorShell
+          {...editorMenuProps}
+          pendingBridgePayload={pendingBridgePayload}
+          onBridgePayloadConsumed={handleBridgeConsumed}
+        />
+      )}
 
       <New2dMapModal onCreate={handleCreate2dMap} />
       <SettingsModal />

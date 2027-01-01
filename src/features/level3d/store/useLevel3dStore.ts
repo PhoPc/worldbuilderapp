@@ -76,6 +76,10 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
         cameraRequest: { id: ++requestNonce, kind: 'preset', preset: 'iso' }, canUndo: false, canRedo: false,
       }));
     },
+    applyBridgeScene: (objects, groups) => {
+      clearLevel3dHistory();
+      set({ objects, groups, ...EMPTY_SEL, isDirty: true, ...getLevel3dHistoryFlags() });
+    },
     markClean: (projectId, projectName) => set((s) => ({ isDirty: false, projectId: projectId ?? s.projectId, projectName: projectName ?? s.projectName })),
     setActiveTool: (activeTool) => set((s) => ({
       activeTool, splineDraftPoints: activeTool === 'spline' ? s.splineDraftPoints : [], markerDraftPoints: activeTool === 'marker' ? s.markerDraftPoints : [],
@@ -249,6 +253,7 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     setSelectedUvTileScale: (v) => commitObjField('uvTileScale', Math.max(MIN_UV_TILE_SCALE, round3d(safeNumber3d(v, 2)))),
     setSelectedMinimapTag: (tag) => commitObjField('minimapTag', tag),
     requestCameraPreset: (preset) => set({ cameraRequest: { id: ++requestNonce, kind: 'preset', preset } }),
+    requestCameraFocus: (target, radius) => set({ cameraRequest: { id: ++requestNonce, kind: 'focus', target: cloneVec3(target), radius } }),
     focusSelected: () => { const s = get(); const b = computeSelectionBounds(s.selectedIds, s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers); set({ cameraRequest: b ? { id: ++requestNonce, kind: 'focus', target: b.center, radius: b.radius } : { id: ++requestNonce, kind: 'preset', preset: 'iso' } }); },
     undo: () => { const cmd = popLevel3dUndo(); if (!cmd) return; set((s) => ({ ...applyLevel3dCommand(s, cmd, 'undo'), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() })); },
     redo: () => { const cmd = popLevel3dRedo(); if (!cmd) return; set((s) => ({ ...applyLevel3dCommand(s, cmd, 'redo'), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() })); },

@@ -49,7 +49,7 @@ interface Map2dState {
   textures: BrushTextureItem[]; customBrushes: CustomBrushItem[]; fonts: Map2dFontItem[]; stamps: StampAssetItem[];
   layers: Map2dLayerItem[]; activeLayerId: string; objectNodes: Map2dObjectNode[];
   selectedNodeIds: string[]; activeAreaSelection: Map2dAreaSelection | null;
-  isExportModalOpen: boolean; canUndo: boolean; canRedo: boolean; rasterVersion: number;
+  isExportModalOpen: boolean; isElevate3dModalOpen: boolean; canUndo: boolean; canRedo: boolean; rasterVersion: number;
 
   initNewProject: (name: string, width: number, height: number, id?: string) => void;
   hydrateProject: (snapshot: HydrateMap2dSnapshot) => void;
@@ -69,6 +69,7 @@ interface Map2dState {
   addCustomFont: (item: Map2dFontItem) => void; addCustomStamps: (items: readonly StampAssetItem[]) => void;
   setActiveLayerId: (id: string) => void; setActiveAreaSelection: (sel: Map2dAreaSelection | null) => void;
   openExportModal: () => void; closeExportModal: () => void;
+  openElevate3dModal: () => void; closeElevate3dModal: () => void;
   addLayer: (kind: LayerKind, name: string) => Map2dLayerItem;
   toggleLayerVisibility: (id: string) => void; toggleLayerLock: (id: string) => void; renameLayer: (id: string, name: string) => void;
   setLayerOpacity: (id: string, opacity: number) => void; commitLayerOpacity: (id: string, beforeOpacity: number, afterOpacity: number) => void;
@@ -106,7 +107,7 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
     selectedColorHex: '#2563EB', selectedTextureId: 'grass', selectedCustomBrushId: null, selectedStampId: 'house',
     textures: getBuiltInTextures(), customBrushes: [], fonts: getBuiltInFonts(), stamps: getBuiltInStamps(),
     layers: createInitialLayers(), activeLayerId: 'layer-1', objectNodes: [], selectedNodeIds: [], activeAreaSelection: null,
-    isExportModalOpen: false, canUndo: false, canRedo: false, rasterVersion: 0,
+    isExportModalOpen: false, isElevate3dModalOpen: false, canUndo: false, canRedo: false, rasterVersion: 0,
 
     initNewProject: (projectName, width, height, id) => {
       clearCustomStamps(); clearCustomTextures(); clearCustomBrushes(); clearCustomFonts();
@@ -120,7 +121,7 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
         projectId: id ?? makeMapId(), projectName, isDirty: false, width, height, ...fit, hasFittedProject: canFit,
         activeTool: 'brush', textures: getBuiltInTextures(), customBrushes: [], fonts: getBuiltInFonts(), stamps: getBuiltInStamps(),
         layers, activeLayerId: 'layer-1', objectNodes: [], selectedNodeIds: [], activeAreaSelection: null,
-        isExportModalOpen: false, canUndo: false, canRedo: false, rasterVersion: s.rasterVersion + 1,
+        isExportModalOpen: false, isElevate3dModalOpen: false, canUndo: false, canRedo: false, rasterVersion: s.rasterVersion + 1,
       }));
     },
 
@@ -135,7 +136,7 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
         layers: snapshot.layers, activeLayerId: snapshot.activeLayerId, objectNodes: snapshot.objectNodes,
         stamps: snapshot.stamps, textures: snapshot.textures, customBrushes: snapshot.customBrushes, fonts: snapshot.fonts,
         ...(snapshot.toolState ?? {}), selectedNodeIds: [], activeAreaSelection: null,
-        isExportModalOpen: false, canUndo: false, canRedo: false, rasterVersion: s.rasterVersion + 1,
+        isExportModalOpen: false, isElevate3dModalOpen: false, canUndo: false, canRedo: false, rasterVersion: s.rasterVersion + 1,
       }));
     },
 
@@ -186,6 +187,8 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
     setActiveAreaSelection: (activeAreaSelection) => set({ activeAreaSelection }),
     openExportModal: () => set({ isExportModalOpen: true }),
     closeExportModal: () => set({ isExportModalOpen: false }),
+    openElevate3dModal: () => set({ isElevate3dModalOpen: true }),
+    closeElevate3dModal: () => set({ isElevate3dModalOpen: false }),
 
     ...createLayerActions(markDirtySet as typeof set, get),
     ...createNodeActions(markDirtySet as typeof set, get),
