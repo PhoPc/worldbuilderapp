@@ -7,6 +7,7 @@ import { isCsgCutout } from '../primitives/csgEngine';
 import {
   filterVisibleLights,
   filterVisibleObjects,
+  filterVisibleScatters,
   filterVisibleSplines,
   filterVisibleTexts,
 } from '../store/level3dGroupHelpers';
@@ -29,6 +30,7 @@ export function Export3dSceneModal() {
   const lights = useLevel3dStore((state) => state.lights);
   const texts = useLevel3dStore((state) => state.texts);
   const splines = useLevel3dStore((state) => state.splines);
+  const scatters = useLevel3dStore((state) => state.scatters);
   const groups = useLevel3dStore((state) => state.groups);
   const environment = useLevel3dStore((state) => state.environment);
   const customAssets = useLevel3dStore((state) => state.customAssets);
@@ -38,6 +40,7 @@ export function Export3dSceneModal() {
   const visibleLights = useMemo(() => filterVisibleLights(lights, groups), [lights, groups]);
   const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
   const visibleSplines = useMemo(() => filterVisibleSplines(splines, groups), [splines, groups]);
+  const visibleScatters = useMemo(() => filterVisibleScatters(scatters, groups), [scatters, groups]);
 
   const [fileName, setFileName] = useState('level-export');
   const [includeJson, setIncludeJson] = useState(true);
@@ -56,10 +59,10 @@ export function Export3dSceneModal() {
     const baseName = sanitizeExportBaseName(fileName, 'level-export');
     setIsExporting(true);
     try {
-      const glbBlob = await exportSceneToGlb(visibleObjects, visibleTexts, visibleSplines);
+      const glbBlob = await exportSceneToGlb(visibleObjects, visibleTexts, visibleSplines, visibleScatters);
       triggerFileDownload(glbBlob, `${baseName}.glb`);
       if (includeJson) {
-        const jsonText = buildSceneLayoutJson(projectName, exportableObjects, customAssets, visibleLights, environment, visibleTexts, visibleSplines);
+        const jsonText = buildSceneLayoutJson(projectName, exportableObjects, customAssets, visibleLights, environment, visibleTexts, visibleSplines, visibleScatters);
         triggerFileDownload(new Blob([jsonText], { type: 'application/json' }), `${baseName}.json`);
       }
       showToast(
@@ -133,7 +136,7 @@ export function Export3dSceneModal() {
           </button>
           <button
             type="button"
-            disabled={isExporting || (exportableObjects.length === 0 && visibleSplines.length === 0)}
+            disabled={isExporting || (exportableObjects.length === 0 && visibleSplines.length === 0 && visibleScatters.length === 0)}
             onClick={() => void handleExport()}
             className="flex h-8 items-center gap-1.5 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
           >

@@ -4,6 +4,7 @@ import type {
   Level3dGroup,
   SceneLight3d,
   SceneObject3d,
+  SceneScatter3d,
   SceneSpline3d,
   SceneText3d,
   Vec3,
@@ -11,6 +12,7 @@ import type {
 import { applyBatchLevel3dCommand } from './level3dBatchActions';
 import { syncPrimarySelection } from './level3dGroupHelpers';
 import type { Level3dCommand } from './level3dHistory';
+import { cloneSceneScatter3d, normalizeScatterPatch } from './level3dScatterHelpers';
 import { cloneSceneSpline3d, normalizeSplinePatch } from './level3dSplineHelpers';
 import { cloneMorphParams, cloneSceneText3d, normalizeTextPatch } from './level3dTextHelpers';
 
@@ -122,6 +124,8 @@ export interface Level3dHistorySlice {
   selectedTextId: string | null;
   splines: SceneSpline3d[];
   selectedSplineId: string | null;
+  scatters: SceneScatter3d[];
+  selectedScatterId: string | null;
   selectedIds: string[];
   selectedId: string | null;
   groups: Level3dGroup[];
@@ -234,6 +238,28 @@ export function applyLevel3dCommand(
   if (command.type === 'update-spline') {
     const patch = direction === 'undo' ? command.before : command.after;
     return { splines: slice.splines.map((s) => (s.id === command.splineId ? { ...s, ...normalizeSplinePatch(patch) } : s)) };
+  }
+  if (command.type === 'add-scatter') {
+    const scatters = direction === 'undo'
+      ? slice.scatters.filter((s) => s.id !== command.scatter.id)
+      : [...slice.scatters, cloneSceneScatter3d(command.scatter)];
+    const rawIds = direction === 'undo' ? (command.prevSelectedId ? [command.prevSelectedId] : []) : [command.scatter.id];
+    return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters) };
+  }
+  if (command.type === 'remove-scatter') {
+    if (direction === 'undo') {
+      const scatters = [...slice.scatters];
+      scatters.splice(Math.min(command.index, scatters.length), 0, cloneSceneScatter3d(command.scatter));
+      const rawIds = command.prevSelectedId ? [command.prevSelectedId] : [];
+      return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters) };
+    }
+    const scatters = slice.scatters.filter((s) => s.id !== command.scatter.id);
+    const rawIds = slice.selectedIds.filter((id) => id !== command.scatter.id);
+    return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters) };
+  }
+  if (command.type === 'update-scatter') {
+    const patch = direction === 'undo' ? command.before : command.after;
+    return { scatters: slice.scatters.map((s) => (s.id === command.scatterId ? { ...s, ...normalizeScatterPatch(patch) } : s)) };
   }
   return { environment: { ...(direction === 'undo' ? command.before : command.after) } };
 }

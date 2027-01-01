@@ -1,6 +1,7 @@
 import { getCustomAssetMeta } from '../customAssets/customAssetRegistry';
 import { clampScale3d } from '../primitives/primitiveGeometry';
-import type { SceneObject3d, SceneSpline3d, SceneText3d } from '../types';
+import { buildMinimapSvgScatters } from '../scatter/scatterExportHelper';
+import type { SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d } from '../types';
 import { buildMinimapSvgSplines } from './minimapSplineHelper';
 import { MINIMAP_TAG_ORDER, type MinimapBounds, type MinimapSettings } from './minimapTypes';
 
@@ -178,6 +179,7 @@ export function buildMinimapSvg(
   proj: MinimapProjection,
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
+  scatters: readonly SceneScatter3d[] = [],
 ): string {
   const isMask = settings.renderStyle === 'mask';
   const bgFill = isMask ? '#ffffff' : settings.bgColor;
@@ -251,9 +253,8 @@ export function buildMinimapSvg(
     );
   }
   lines.push('</g>');
-  if (splines.length > 0) {
-    lines.push(...buildMinimapSvgSplines(splines, objects.filter((o) => o.kind === 'terrain'), settings, proj));
-  }
+  if (splines.length > 0) lines.push(...buildMinimapSvgSplines(splines, objects.filter((o) => o.kind === 'terrain'), settings, proj));
+  if (scatters.length > 0) lines.push(...buildMinimapSvgScatters(scatters, settings, proj));
   const visibleTexts = settings.show3dLabels
     ? texts.filter(
         (item) =>

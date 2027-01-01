@@ -8,6 +8,7 @@ import { UvTileInput, Vec3InspectorGroup } from './InspectorNumericInputs';
 import { Level3dLightInspector } from './Level3dLightInspector';
 import { Level3dMorphInspector } from './Level3dMorphInspector';
 import { Level3dMultiSelectInspector } from './Level3dMultiSelectInspector';
+import { Level3dScatterPanel } from './Level3dScatterPanel';
 import { Level3dSplineInspector } from './Level3dSplineInspector';
 import { Level3dTextInspector } from './Level3dTextInspector';
 
@@ -28,6 +29,10 @@ export function Level3dInspectorPanel() {
   const selectedSpline = useLevel3dStore((state) =>
     state.splines.find((item) => item.id === state.selectedSplineId) ?? null,
   );
+  const selectedScatter = useLevel3dStore((state) =>
+    state.scatters.find((item) => item.id === state.selectedScatterId) ?? null,
+  );
+  const activeTool = useLevel3dStore((state) => state.activeTool);
   const textures = useLevel3dStore((state) => state.textures);
 
   const toggleItemLocked = useLevel3dStore((state) => state.toggleItemLocked);
@@ -44,8 +49,11 @@ export function Level3dInspectorPanel() {
     return <Level3dMultiSelectInspector />;
   }
 
-  const activeItem = selectedLight ?? selectedText ?? selectedSpline ?? selectedObject;
+  const activeItem = selectedLight ?? selectedText ?? selectedSpline ?? selectedScatter ?? selectedObject;
   if (!activeItem) {
+    if (activeTool === 'scatter') {
+      return <Level3dScatterPanel />;
+    }
     return (
       <section className="space-y-2">
         <h3 className="wb-section-title">{t('level3d.inspector')}</h3>
@@ -110,6 +118,21 @@ export function Level3dInspectorPanel() {
         </div>
       </div>
     );
+  }
+
+  if (selectedScatter) {
+    return (
+      <div className="space-y-2">
+        {lockedBanner}
+        <div className={locked ? 'pointer-events-none opacity-65' : ''}>
+          <Level3dScatterPanel />
+        </div>
+      </div>
+    );
+  }
+
+  if (activeTool === 'scatter') {
+    return <Level3dScatterPanel />;
   }
 
   if (!selectedObject) return null;

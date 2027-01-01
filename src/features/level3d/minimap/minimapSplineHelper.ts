@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildSplineGeometry, sampleSplinePoints } from '../splines/splineMeshEngine';
+import { buildFinalSplineGeometry } from '../primitives/splineCsgEngine';
+import { sampleSplinePoints } from '../splines/splineMeshEngine';
 import type { SceneObject3d, SceneSpline3d } from '../types';
 import { createCreaseLinesForMesh } from './minimapMaterialFactory';
 import { escapeXml, projectWorldXZ, type MinimapProjection } from './minimapSvgBuilder';
@@ -22,6 +23,7 @@ export function appendSplinesToMinimapScene(
   scene: THREE.Scene,
   splines: readonly SceneSpline3d[],
   terrains: readonly SceneObject3d[],
+  cutouts: readonly SceneObject3d[],
   settings: MinimapSettings,
   clipPlanes: THREE.Plane[],
   tempGeos: THREE.BufferGeometry[],
@@ -35,7 +37,7 @@ export function appendSplinesToMinimapScene(
     const tagCfg = settings.tags[tagKey];
     if (!tagCfg.visible) continue;
 
-    const geo = buildSplineGeometry(sp, terrains);
+    const geo = buildFinalSplineGeometry(sp, terrains, cutouts);
     tempGeos.push(geo);
 
     let mat: THREE.Material;

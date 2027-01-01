@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { isCsgCutout } from '../primitives/csgEngine';
-import type { SceneObject3d, SceneSpline3d } from '../types';
+import { buildScatterCollisionEntries, disposeTempCollisionMeshes } from '../scatter/scatterCollision';
+import type { SceneObject3d, SceneScatter3d, SceneSpline3d } from '../types';
 import { ensureBvhInitialized, ensureGeometryBvh } from './bvhSetup';
 
 export interface WalkMeshEntry {
@@ -11,12 +12,21 @@ export interface WalkMeshEntry {
 export interface WalkCollisionCache {
   entries: WalkMeshEntry[];
   terrains: SceneObject3d[];
+  tempMeshes?: THREE.Mesh[];
+}
+
+export function disposeWalkCollisionCache(cache: WalkCollisionCache): void {
+  if (cache.tempMeshes && cache.tempMeshes.length > 0) {
+    disposeTempCollisionMeshes(cache.tempMeshes);
+    cache.tempMeshes = [];
+  }
 }
 
 export function collectWalkCollisionCache(
   objects: readonly SceneObject3d[],
   objectMap: Map<string, THREE.Object3D>,
   splines: readonly SceneSpline3d[] = [],
+  scatters: readonly SceneScatter3d[] = [],
 ): WalkCollisionCache {
   ensureBvhInitialized();
   const entries: WalkMeshEntry[] = [];
@@ -27,7 +37,7 @@ export function collectWalkCollisionCache(
     root.updateMatrixWorld(true);
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh) || !child.visible) return;
-      if (child.userData?.kind === 'text3d' || child.userData?.noCollision || child.userData?.isCutout) return;
+      if (child.userData?.kind === 'text3d' || child.userData?.noCollision || child.userData?.isCutout || child.userData?.isScatter) return;
       ensureGeometryBvh(child.geometry);
       const box = new THREE.Box3().setFromObject(child);
       if (!box.isEmpty()) entries.push({ mesh: child, box });
@@ -37,10 +47,7 @@ export function collectWalkCollisionCache(
   for (let i = 0; i < objects.length; i += 1) {
     const obj = objects[i]!;
     if (obj.hidden || isCsgCutout(obj)) continue;
-    if (obj.kind === 'terrain') {
-      terrains.push(obj);
-      continue;
-    }
+    if (obj.kind === 'terrain') { terrains.push(obj); continue; }
     pushRoot(objectMap.get(obj.id));
   }
 
@@ -50,5 +57,10 @@ export function collectWalkCollisionCache(
     pushRoot(objectMap.get(spline.id));
   }
 
-  return { entries, terrains };
+  const scatterCol = buildScatterCollisionEntries(scatters);
+  for (let i = 0; i < scatterCol.entries.length; i += 1) {
+    entries.push(scatterCol.entries[i]!);
+  }
+
+  return { entries, terrains, tempMeshes: scatterCol.tempMeshes };
 }

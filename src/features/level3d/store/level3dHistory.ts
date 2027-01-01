@@ -4,6 +4,7 @@ import type {
   Level3dGroup,
   SceneLight3d,
   SceneObject3d,
+  SceneScatter3d,
   SceneSpline3d,
   SceneText3d,
 } from '../types';
@@ -12,7 +13,8 @@ export type BatchItemPatch =
   | { kind: 'object'; id: string; before: Partial<SceneObject3d>; after: Partial<SceneObject3d> }
   | { kind: 'light'; id: string; before: Partial<SceneLight3d>; after: Partial<SceneLight3d> }
   | { kind: 'text'; id: string; before: Partial<SceneText3d>; after: Partial<SceneText3d> }
-  | { kind: 'spline'; id: string; before: Partial<SceneSpline3d>; after: Partial<SceneSpline3d> };
+  | { kind: 'spline'; id: string; before: Partial<SceneSpline3d>; after: Partial<SceneSpline3d> }
+  | { kind: 'scatter'; id: string; before: Partial<SceneScatter3d>; after: Partial<SceneScatter3d> };
 
 export type Level3dCommand =
   | { type: 'add-object'; object: SceneObject3d; prevSelectedId: string | null }
@@ -27,6 +29,9 @@ export type Level3dCommand =
   | { type: 'add-spline'; spline: SceneSpline3d; prevSelectedId: string | null }
   | { type: 'remove-spline'; spline: SceneSpline3d; index: number; prevSelectedId: string | null }
   | { type: 'update-spline'; splineId: string; before: Partial<SceneSpline3d>; after: Partial<SceneSpline3d> }
+  | { type: 'add-scatter'; scatter: SceneScatter3d; prevSelectedId: string | null }
+  | { type: 'remove-scatter'; scatter: SceneScatter3d; index: number; prevSelectedId: string | null }
+  | { type: 'update-scatter'; scatterId: string; before: Partial<SceneScatter3d>; after: Partial<SceneScatter3d> }
   | { type: 'update-environment'; before: EnvironmentLightingState; after: EnvironmentLightingState }
   | { type: 'update-groups'; before: Level3dGroup[]; after: Level3dGroup[] }
   | {
@@ -43,6 +48,7 @@ export type Level3dCommand =
       lights: SceneLight3d[];
       texts: SceneText3d[];
       splines?: SceneSpline3d[];
+      scatters?: SceneScatter3d[];
       groupsBefore: Level3dGroup[];
       groupsAfter: Level3dGroup[];
       prevSelectedIds: string[];
@@ -54,6 +60,7 @@ export type Level3dCommand =
       lights: Array<{ item: SceneLight3d; index: number }>;
       texts: Array<{ item: SceneText3d; index: number }>;
       splines?: Array<{ item: SceneSpline3d; index: number }>;
+      scatters?: Array<{ item: SceneScatter3d; index: number }>;
       groupsBefore: Level3dGroup[];
       groupsAfter: Level3dGroup[];
       prevSelectedIds: string[];

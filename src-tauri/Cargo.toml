@@ -1,6 +1,6 @@
 [package]
 name = "worldbuilder-studio"
-version = "1.0.0"
+version = "1.1.0"
 description = "2D World Map Editor and 3D Level Designer"
 authors = ["HFO"]
 edition = "2021"

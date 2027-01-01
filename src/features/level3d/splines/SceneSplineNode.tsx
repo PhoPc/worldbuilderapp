@@ -1,6 +1,8 @@
 import { memo, useEffect, useMemo } from 'react';
+import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { disposeGeometryBvh } from '../scene/bvhSetup';
+import { useSplineCsgGeometry } from '../scene/SceneCutoutMesh';
 import { get3dTexture } from '../textures/texture3dRegistry';
 import type { SceneObject3d, SceneSpline3d } from '../types';
 import { buildSplineGeometry, sampleTerrainHeight } from './splineMeshEngine';
@@ -8,6 +10,8 @@ import { buildSplineGeometry, sampleTerrainHeight } from './splineMeshEngine';
 interface SceneSplineNodeProps {
   spline: SceneSpline3d;
   terrains: readonly SceneObject3d[];
+  visibleCutouts: readonly SceneObject3d[];
+  isDraggingTransform: boolean;
   isSelected: boolean;
   isLocked: boolean;
   isWalkMode: boolean;
@@ -21,6 +25,8 @@ interface SceneSplineNodeProps {
 export const SceneSplineNode = memo(function SceneSplineNode({
   spline,
   terrains,
+  visibleCutouts,
+  isDraggingTransform,
   isSelected,
   isLocked,
   isWalkMode,
@@ -30,16 +36,25 @@ export const SceneSplineNode = memo(function SceneSplineNode({
   onSelect,
   onSelectPoint,
 }: SceneSplineNodeProps) {
+  const gl = useThree((s) => s.gl);
+
   // Include terrain height references so TerrainSculptController edits automatically re-conform splines
-  const geometry = useMemo(
+  const baseGeometry = useMemo(
     () => buildSplineGeometry(spline, terrains),
     [spline, terrains],
   );
 
+  const { activeGeometry } = useSplineCsgGeometry(
+    spline,
+    baseGeometry,
+    visibleCutouts,
+    isDraggingTransform,
+  );
+
   const edgesGeo = useMemo(() => {
     if (!isSelected || isWalkMode || spline.mode === 'road') return null;
-    return new THREE.EdgesGeometry(geometry, 32);
-  }, [geometry, isSelected, isWalkMode, spline.mode]);
+    return new THREE.EdgesGeometry(activeGeometry, 32);
+  }, [activeGeometry, isSelected, isWalkMode, spline.mode]);
 
   const material = useMemo(() => {
     const isRoad = spline.mode === 'road';
@@ -60,9 +75,12 @@ export const SceneSplineNode = memo(function SceneSplineNode({
   const activeHandleMat = useMemo(() => new THREE.MeshBasicMaterial({ color: accentColor }), [accentColor]);
 
   useEffect(() => () => {
-    disposeGeometryBvh(geometry);
-    geometry.dispose();
-  }, [geometry]);
+    disposeGeometryBvh(baseGeometry);
+    baseGeometry.dispose();
+  }, [baseGeometry]);
+  useEffect(() => {
+    gl.shadowMap.needsUpdate = true;
+  }, [activeGeometry, gl]);
   useEffect(() => () => edgesGeo?.dispose(), [edgesGeo]);
   useEffect(() => () => material.dispose(), [material]);
   useEffect(() => () => outlineMat.dispose(), [outlineMat]);
@@ -82,7 +100,7 @@ export const SceneSplineNode = memo(function SceneSplineNode({
   return (
     <group ref={(node) => registerSceneNode(spline.id, node)} name={spline.id}>
       <mesh
-        geometry={geometry}
+        geometry={activeGeometry}
         material={material}
         castShadow={spline.mode !== 'road'}
         receiveShadow

@@ -47,7 +47,7 @@ export function createSafeEmptyGeometry(): THREE.BufferGeometry {
   return geo;
 }
 
-function buildObjectMatrix(obj: SceneObject3d, out: THREE.Matrix4): THREE.Matrix4 {
+export function buildObjectMatrix(obj: SceneObject3d, out: THREE.Matrix4): THREE.Matrix4 {
   tmpPos.set(obj.position.x, obj.position.y, obj.position.z);
   tmpEuler.set(
     THREE.MathUtils.degToRad(obj.rotation.x),
@@ -91,7 +91,7 @@ export function findIntersectingCutouts(
   return hits;
 }
 
-function serializeObjCsgKey(obj: SceneObject3d): string {
+export function serializeObjCsgKey(obj: SceneObject3d): string {
   const m = obj.morph;
   return [
     obj.id,
@@ -131,7 +131,7 @@ export function normalizeCsgGeometry(source: THREE.BufferGeometry): THREE.Buffer
   return geo;
 }
 
-function buildPreparedPrimitiveGeo(
+export function buildPreparedPrimitiveGeo(
   obj: SceneObject3d,
   uvTileScale: number,
   isFloorTarget: boolean,
@@ -149,7 +149,7 @@ function buildPreparedPrimitiveGeo(
   return normalized;
 }
 
-function disposeBrushGeo(brush: Brush | null): void {
+export function disposeBrushGeo(brush: Brush | null): void {
   if (!brush) return;
   disposeGeometryBvh(brush.geometry);
   brush.geometry.dispose();

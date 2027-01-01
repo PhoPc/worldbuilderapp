@@ -107,6 +107,12 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
           return;
         }
       }
+      if (store.activeTool === 'scatter' && event.key === 'Escape') {
+        event.preventDefault();
+        store.setActiveTool('select');
+        store.setTerrainBrushActive(false);
+        return;
+      }
       if (event.key === 'Escape' && store.selectedSplineId && store.selectedSplinePointIndex !== null) {
         event.preventDefault();
         store.selectSplinePoint(store.selectedSplineId, null);

@@ -1,7 +1,7 @@
 {
   "name": "worldbuilder-studio",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "2D World Map Editor & 3D Level Designer",
   "author": "HFO",
   "type": "module",

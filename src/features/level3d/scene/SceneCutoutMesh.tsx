@@ -6,7 +6,12 @@ import {
   findIntersectingCutouts,
 } from '../primitives/csgEngine';
 import { clampScale3d, createPrimitiveGeometry } from '../primitives/primitiveGeometry';
-import type { PrimitiveKind, SceneObject3d } from '../types';
+import {
+  buildCarvedSplineWallGeometry,
+  buildSplineCsgSignature,
+  findIntersectingCutoutsForSplineBox,
+} from '../primitives/splineCsgEngine';
+import type { PrimitiveKind, SceneObject3d, SceneSpline3d } from '../types';
 import { disposeGeometryBvh } from './bvhSetup';
 
 interface CutoutMeshVisualProps {
@@ -147,6 +152,87 @@ export function useCsgGeometry(
     const timer = window.setTimeout(runBuild, CSG_DRAG_THROTTLE_MS - elapsed);
     return () => window.clearTimeout(timer);
   }, [intersecting, isDraggingTransform, object, signature]);
+
+  useEffect(() => {
+    return () => {
+      if (carvedRef.current) {
+        disposeGeometryBvh(carvedRef.current);
+        carvedRef.current.dispose();
+        carvedRef.current = null;
+      }
+    };
+  }, []);
+
+  return carvedGeo ? { activeGeometry: carvedGeo, isCarved: true } : { activeGeometry: baseGeometry, isCarved: false };
+}
+
+export function useSplineCsgGeometry(
+  spline: SceneSpline3d,
+  baseGeometry: THREE.BufferGeometry,
+  visibleCutouts: readonly SceneObject3d[],
+  isDraggingTransform: boolean,
+): { activeGeometry: THREE.BufferGeometry; isCarved: boolean } {
+  const baseRevRef = useRef(0);
+  const prevBaseRef = useRef<THREE.BufferGeometry | null>(null);
+  if (prevBaseRef.current !== baseGeometry) {
+    prevBaseRef.current = baseGeometry;
+    baseRevRef.current += 1;
+  }
+  const baseRev = baseRevRef.current;
+
+  const intersecting = useMemo(
+    () => (spline.mode === 'wall' ? findIntersectingCutoutsForSplineBox(baseGeometry.boundingBox, visibleCutouts) : []),
+    [baseGeometry.boundingBox, spline.mode, visibleCutouts],
+  );
+  const signature = useMemo(
+    () => (intersecting.length > 0 ? buildSplineCsgSignature(spline, baseRev, intersecting) : ''),
+    [baseRev, intersecting, spline],
+  );
+
+  const [carvedGeo, setCarvedGeo] = useState<THREE.BufferGeometry | null>(null);
+  const carvedRef = useRef<THREE.BufferGeometry | null>(null);
+  const lastSigRef = useRef<string>('');
+  const lastBuildTimeRef = useRef<number>(0);
+
+  useEffect(() => {
+    const clearCarved = () => {
+      if (carvedRef.current) {
+        disposeGeometryBvh(carvedRef.current);
+        carvedRef.current.dispose();
+        carvedRef.current = null;
+      }
+      lastSigRef.current = '';
+      setCarvedGeo(null);
+    };
+
+    if (!signature || intersecting.length === 0 || spline.mode !== 'wall') {
+      if (carvedRef.current) clearCarved();
+      return;
+    }
+
+    if (signature === lastSigRef.current && carvedRef.current) return;
+
+    const runBuild = () => {
+      const next = buildCarvedSplineWallGeometry(baseGeometry, spline, intersecting);
+      if (carvedRef.current) {
+        disposeGeometryBvh(carvedRef.current);
+        carvedRef.current.dispose();
+      }
+      carvedRef.current = next;
+      lastSigRef.current = signature;
+      lastBuildTimeRef.current = performance.now();
+      setCarvedGeo(next);
+    };
+
+    const elapsed = performance.now() - lastBuildTimeRef.current;
+    if (!isDraggingTransform || elapsed >= CSG_DRAG_THROTTLE_MS) {
+      runBuild();
+      return;
+    }
+
+    const timer = window.setTimeout(runBuild, CSG_DRAG_THROTTLE_MS - elapsed);
+    return () => window.clearTimeout(timer);
+  }, [baseGeometry, intersecting, isDraggingTransform, signature, spline]);
 
   useEffect(() => {
     return () => {

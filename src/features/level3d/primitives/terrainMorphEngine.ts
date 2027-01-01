@@ -166,3 +166,34 @@ export function getTerrainHeightAtWorld(
   const bot = h01 * (1 - tx) + h11 * tx;
   return obj.position.y + (top * (1 - tz) + bot * tz) * sy;
 }
+
+export function getTerrainNormalAtWorld(
+  obj: SceneObject3d,
+  wx: number,
+  wz: number,
+): { x: number; y: number; z: number } | null {
+  const hC = getTerrainHeightAtWorld(obj, wx, wz);
+  if (hC === null) return null;
+  const res = obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION;
+  const eps = Math.max(0.15, Math.min(clampScale3d(obj.scale.x), clampScale3d(obj.scale.z)) / res);
+
+  const rawL = getTerrainHeightAtWorld(obj, wx - eps, wz);
+  const rawR = getTerrainHeightAtWorld(obj, wx + eps, wz);
+  const rawB = getTerrainHeightAtWorld(obj, wx, wz - eps);
+  const rawF = getTerrainHeightAtWorld(obj, wx, wz + eps);
+
+  const hL = rawL ?? hC;
+  const hR = rawR ?? hC;
+  const hB = rawB ?? hC;
+  const hF = rawF ?? hC;
+  const spanX = (rawL !== null ? eps : 0) + (rawR !== null ? eps : 0);
+  const spanZ = (rawB !== null ? eps : 0) + (rawF !== null ? eps : 0);
+
+  const dhdx = spanX > 1e-5 ? (hR - hL) / spanX : 0;
+  const dhdz = spanZ > 1e-5 ? (hF - hB) / spanZ : 0;
+  const nx = -dhdx;
+  const ny = 1;
+  const nz = -dhdz;
+  const len = Math.hypot(nx, ny, nz) || 1;
+  return { x: nx / len, y: ny / len, z: nz / len };
+}

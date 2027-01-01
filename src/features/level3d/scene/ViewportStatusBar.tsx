@@ -1,5 +1,5 @@
 import { useTranslation } from '../../../shared/i18n';
-import type { CameraMode, SplineMode, TransformTool } from '../types';
+import type { CameraMode, ScatterBrushMode, SplineMode, TransformTool } from '../types';
 
 interface ViewportStatusBarProps {
   webglLost: boolean;
@@ -8,38 +8,28 @@ interface ViewportStatusBarProps {
   activeTool: TransformTool;
   splineDrawMode: SplineMode;
   splineDraftCount: number;
+  scatterBrushMode: ScatterBrushMode;
+  scatterBrushRadius: number;
   snapEnabled: boolean;
   stepScale: number;
   selectedCount: number;
   activeName: string | null;
   onFinishSpline: () => void;
   onCancelSpline: () => void;
+  onExitScatter: () => void;
 }
 
 export function ViewportStatusBar({
-  webglLost,
-  objectCount,
-  cameraMode,
-  activeTool,
-  splineDrawMode,
-  splineDraftCount,
-  snapEnabled,
-  stepScale,
-  selectedCount,
-  activeName,
-  onFinishSpline,
-  onCancelSpline,
+  webglLost, objectCount, cameraMode, activeTool, splineDrawMode, splineDraftCount,
+  scatterBrushMode, scatterBrushRadius, snapEnabled, stepScale, selectedCount, activeName,
+  onFinishSpline, onCancelSpline, onExitScatter,
 }: ViewportStatusBarProps) {
   const { t } = useTranslation();
   const isWalk = cameraMode === 'walk';
   const camLabel =
-    cameraMode === 'perspective'
-      ? t('level3d.camPerspective')
-      : cameraMode === 'orthographic'
-        ? t('level3d.camOrthographic')
-        : cameraMode === 'free'
-          ? t('level3d.camFree')
-          : t('level3d.walkModeActive');
+    cameraMode === 'perspective' ? t('level3d.camPerspective')
+      : cameraMode === 'orthographic' ? t('level3d.camOrthographic')
+        : cameraMode === 'free' ? t('level3d.camFree') : t('level3d.walkModeActive');
 
   return (
     <>
@@ -48,11 +38,7 @@ export function ViewportStatusBar({
           <div className="max-w-sm space-y-2 rounded-[6px] border border-danger/40 bg-panel p-5 text-center">
             <h3 className="text-sm font-semibold text-foreground">{t('level3d.webglLostTitle')}</h3>
             <p className="text-xs text-muted">{t('level3d.webglLostBody')}</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="mt-2 h-8 rounded-[4px] bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover"
-            >
+            <button type="button" onClick={() => window.location.reload()} className="mt-2 h-8 rounded-[4px] bg-accent px-4 text-xs font-semibold text-accent-foreground hover:bg-accent-hover">
               {t('common.reload')}
             </button>
           </div>
@@ -60,27 +46,32 @@ export function ViewportStatusBar({
       )}
 
       {activeTool === 'spline' && !isWalk && (
-        <div className="absolute top-3 left-1/2 z-20 flex -translate-x-1/2 items-center gap-2 rounded-[5px] border border-accent bg-panel/95 px-3 py-1.5 text-[11px] text-foreground shadow-md backdrop-blur-md">
+        <div className="absolute bottom-12 left-3 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-[5px] border border-accent bg-panel/95 px-3 py-1.5 text-[11px] text-foreground shadow-md backdrop-blur-md">
           <span className="font-semibold text-accent">
             {splineDrawMode === 'road' ? t('spline.modeRoad') : splineDrawMode === 'wall' ? t('spline.modeWall') : t('spline.modeFence')}
           </span>
           <span className="font-mono text-[10px] text-muted">({splineDraftCount})</span>
           <span className="text-subtle">•</span>
           <span className="text-muted">{t('spline.drawHint')}</span>
-          <button
-            type="button"
-            disabled={splineDraftCount < 2}
-            onClick={onFinishSpline}
-            className="h-6 rounded-[4px] bg-accent px-2 text-[10px] font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-40"
-          >
+          <button type="button" disabled={splineDraftCount < 2} onClick={onFinishSpline} className="h-6 rounded-[4px] bg-accent px-2 text-[10px] font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-40">
             {t('spline.finishBtn')}
           </button>
-          <button
-            type="button"
-            onClick={onCancelSpline}
-            className="h-6 rounded-[4px] border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground hover:bg-hover"
-          >
+          <button type="button" onClick={onCancelSpline} className="h-6 rounded-[4px] border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground hover:bg-hover">
             {t('common.cancel')}
+          </button>
+        </div>
+      )}
+
+      {activeTool === 'scatter' && !isWalk && (
+        <div className="absolute bottom-12 left-3 z-20 flex max-w-[calc(100%-24px)] flex-wrap items-center gap-2 rounded-[5px] border border-accent bg-panel/95 px-3 py-1.5 text-[11px] text-foreground shadow-md backdrop-blur-md">
+          <span className="font-semibold text-accent">
+            {scatterBrushMode === 'erase' ? t('scatter.modeErase') : t('scatter.modePaint')}
+          </span>
+          <span className="font-mono text-[10px] text-muted">{scatterBrushRadius}{t('common.meters')}</span>
+          <span className="text-subtle">•</span>
+          <span className="text-muted">{t('scatter.hudHint')}</span>
+          <button type="button" onClick={onExitScatter} className="h-6 rounded-[4px] border border-border-strong bg-surface px-2 text-[10px] font-medium text-foreground hover:bg-hover">
+            {t('scatter.exitBtn')}
           </button>
         </div>
       )}
@@ -91,35 +82,10 @@ export function ViewportStatusBar({
         <span>{t('level3d.objectCount', { count: objectCount })}</span>
         <span className="text-subtle">•</span>
         <span>{camLabel}</span>
-        {cameraMode === 'free' && (
-          <>
-            <span className="text-subtle">•</span>
-            <span>{t('level3d.freeFlyHint')}</span>
-          </>
-        )}
-        {snapEnabled && !isWalk && (
-          <>
-            <span className="text-subtle">•</span>
-            <span>
-              {t('level3d.snap')}: {stepScale}
-              {t('common.meters')}
-            </span>
-          </>
-        )}
-        {!isWalk && selectedCount > 1 && (
-          <>
-            <span className="text-subtle">•</span>
-            <span className="font-sans text-accent">
-              {t('level3d.selectedCount', { count: selectedCount })}
-            </span>
-          </>
-        )}
-        {!isWalk && selectedCount === 1 && activeName && (
-          <>
-            <span className="text-subtle">•</span>
-            <span className="font-sans text-foreground">{activeName}</span>
-          </>
-        )}
+        {cameraMode === 'free' && (<><span className="text-subtle">•</span><span>{t('level3d.freeFlyHint')}</span></>)}
+        {snapEnabled && !isWalk && (<><span className="text-subtle">•</span><span>{t('level3d.snap')}: {stepScale}{t('common.meters')}</span></>)}
+        {!isWalk && selectedCount > 1 && (<><span className="text-subtle">•</span><span className="font-sans text-accent">{t('level3d.selectedCount', { count: selectedCount })}</span></>)}
+        {!isWalk && selectedCount === 1 && activeName && (<><span className="text-subtle">•</span><span className="font-sans text-foreground">{activeName}</span></>)}
       </div>
     </>
   );

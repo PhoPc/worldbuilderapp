@@ -1,12 +1,20 @@
 import * as THREE from 'three';
-import { getTerrainHeightAtWorld } from '../primitives/terrainMorphEngine';
-import type { SceneObject3d, SceneSpline3d, Vec3 } from '../types';
+import type { SceneObject3d, SceneSpline3d } from '../types';
+import {
+  computeSplineBoundingRadius,
+  computeSplineCenter,
+  sampleSplinePoints,
+  sampleTerrainHeight,
+  type SplineSample,
+} from './splineSampling';
 
-export interface SplineSample {
-  pos: THREE.Vector3;
-  right: THREE.Vector3;
-  dist: number;
-}
+export {
+  computeSplineBoundingRadius,
+  computeSplineCenter,
+  sampleSplinePoints,
+  sampleTerrainHeight,
+  type SplineSample,
+};
 
 export function createEmptySplineGeometry(): THREE.BufferGeometry {
   const geo = new THREE.BufferGeometry();
@@ -16,86 +24,6 @@ export function createEmptySplineGeometry(): THREE.BufferGeometry {
   geo.computeBoundingBox();
   geo.computeBoundingSphere();
   return geo;
-}
-
-export function sampleTerrainHeight(
-  x: number,
-  z: number,
-  terrains: readonly SceneObject3d[],
-): number | null {
-  let highest = -Infinity;
-  for (let i = 0; i < terrains.length; i += 1) {
-    const h = getTerrainHeightAtWorld(terrains[i]!, x, z);
-    if (h !== null && h > highest) highest = h;
-  }
-  return highest === -Infinity ? null : highest;
-}
-
-export function sampleSplinePoints(
-  spline: SceneSpline3d,
-  terrains: readonly SceneObject3d[],
-): SplineSample[] {
-  const rawPts = spline.points;
-  if (rawPts.length < 2) return [];
-
-  const ctrl = rawPts.map((p) => new THREE.Vector3(p.x, p.y, p.z));
-  const segs = Math.max(1, Math.min(24, Math.round(spline.segmentsPerSpan || 8)));
-  const sampled: THREE.Vector3[] = [];
-
-  if (spline.smooth && ctrl.length >= 2) {
-    const curve = new THREE.CatmullRomCurve3(ctrl, spline.closed, 'centripetal', 0.5);
-    const spanCount = spline.closed ? ctrl.length : ctrl.length - 1;
-    const total = Math.max(4, spanCount * segs);
-    for (let i = 0; i <= total; i += 1) {
-      if (spline.closed && i === total) continue;
-      sampled.push(curve.getPoint(i / total));
-    }
-  } else {
-    const spanCount = spline.closed ? ctrl.length : ctrl.length - 1;
-    const sub = spline.conformToTerrain ? Math.max(4, segs) : 1;
-    for (let i = 0; i < spanCount; i += 1) {
-      const a = ctrl[i]!;
-      const b = ctrl[(i + 1) % ctrl.length]!;
-      for (let s = 0; s < sub; s += 1) {
-        const t = s / sub;
-        sampled.push(new THREE.Vector3().lerpVectors(a, b, t));
-      }
-    }
-    if (!spline.closed) sampled.push(ctrl[ctrl.length - 1]!.clone());
-  }
-
-  if (spline.conformToTerrain && terrains.length > 0) {
-    for (let i = 0; i < sampled.length; i += 1) {
-      const p = sampled[i]!;
-      const th = sampleTerrainHeight(p.x, p.z, terrains);
-      if (th !== null) p.y = th;
-    }
-  }
-
-  const out: SplineSample[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  const tangent = new THREE.Vector3();
-  const prevRight = new THREE.Vector3(1, 0, 0);
-  let dist = 0;
-
-  for (let i = 0; i < sampled.length; i += 1) {
-    const curr = sampled[i]!;
-    if (i > 0) dist += curr.distanceTo(sampled[i - 1]!);
-    const prev = i > 0 ? sampled[i - 1]! : spline.closed ? sampled[sampled.length - 1]! : curr;
-    const next = i < sampled.length - 1 ? sampled[i + 1]! : spline.closed ? sampled[0]! : curr;
-    tangent.subVectors(next, prev);
-    tangent.y = 0;
-    const right = new THREE.Vector3();
-    if (tangent.lengthSq() > 1e-6) {
-      tangent.normalize();
-      right.crossVectors(tangent, up).normalize();
-      prevRight.copy(right);
-    } else {
-      right.copy(prevRight);
-    }
-    out.push({ pos: curr, right, dist });
-  }
-  return out;
 }
 
 function pushQuad(
@@ -165,6 +93,14 @@ function finalizeGeometry(pos: number[], uv: number[]): THREE.BufferGeometry {
   return geo;
 }
 
+function offsetPoint(s: SplineSample, scale: number, y: number): THREE.Vector3 {
+  return new THREE.Vector3(
+    s.pos.x + s.offsetRight.x * scale,
+    y,
+    s.pos.z + s.offsetRight.z * scale,
+  );
+}
+
 export function buildSplineGeometry(
   spline: SceneSpline3d,
   terrains: readonly SceneObject3d[],
@@ -187,43 +123,53 @@ export function buildSplineGeometry(
 
   if (spline.mode === 'road') {
     const lift = 0.04;
+    const u = spline.width / tileU;
     for (let i = 0; i < spanCount; i += 1) {
       const a = samples[i]!;
       const b = samples[(i + 1) % samples.length]!;
-      const d1 = segDist(i) / tileV;
       const d0 = a.dist / tileV;
-      const u = spline.width / tileU;
-      const aL = new THREE.Vector3(a.pos.x - a.right.x * halfW, a.pos.y + lift, a.pos.z - a.right.z * halfW);
-      const aR = new THREE.Vector3(a.pos.x + a.right.x * halfW, a.pos.y + lift, a.pos.z + a.right.z * halfW);
-      const bR = new THREE.Vector3(b.pos.x + b.right.x * halfW, b.pos.y + lift, b.pos.z + b.right.z * halfW);
-      const bL = new THREE.Vector3(b.pos.x - b.right.x * halfW, b.pos.y + lift, b.pos.z - b.right.z * halfW);
-      pushQuad(pos, uv, aL, aR, bR, bL, [0, d0], [u, d0], [u, d1], [0, d1]);
+      const d1 = segDist(i) / tileV;
+      pushQuad(
+        pos, uv,
+        offsetPoint(a, -halfW, a.pos.y + lift),
+        offsetPoint(a, halfW, a.pos.y + lift),
+        offsetPoint(b, halfW, b.pos.y + lift),
+        offsetPoint(b, -halfW, b.pos.y + lift),
+        [0, d0], [u, d0], [u, d1], [0, d1],
+      );
     }
     return finalizeGeometry(pos, uv);
   }
 
   if (spline.mode === 'wall') {
     const skirt = spline.conformToTerrain ? 0.35 : 0;
-    const hTile = height / tileV;
+    const hTile = (height + skirt) / tileV;
     const wTile = spline.width / tileU;
     for (let i = 0; i < spanCount; i += 1) {
       const a = samples[i]!;
       const b = samples[(i + 1) % samples.length]!;
       const d0 = a.dist / tileU;
       const d1 = segDist(i) / tileU;
-      const aBL = new THREE.Vector3(a.pos.x - a.right.x * halfW, a.pos.y - skirt, a.pos.z - a.right.z * halfW);
-      const aBR = new THREE.Vector3(a.pos.x + a.right.x * halfW, a.pos.y - skirt, a.pos.z + a.right.z * halfW);
-      const aTL = new THREE.Vector3(a.pos.x - a.right.x * halfW, a.pos.y + height, a.pos.z - a.right.z * halfW);
-      const aTR = new THREE.Vector3(a.pos.x + a.right.x * halfW, a.pos.y + height, a.pos.z + a.right.z * halfW);
-      const bBL = new THREE.Vector3(b.pos.x - b.right.x * halfW, b.pos.y - skirt, b.pos.z - b.right.z * halfW);
-      const bBR = new THREE.Vector3(b.pos.x + b.right.x * halfW, b.pos.y - skirt, b.pos.z + b.right.z * halfW);
-      const bTL = new THREE.Vector3(b.pos.x - b.right.x * halfW, b.pos.y + height, b.pos.z - b.right.z * halfW);
-      const bTR = new THREE.Vector3(b.pos.x + b.right.x * halfW, b.pos.y + height, b.pos.z + b.right.z * halfW);
+      const aBL = offsetPoint(a, -halfW, a.pos.y - skirt);
+      const aBR = offsetPoint(a, halfW, a.pos.y - skirt);
+      const aTL = offsetPoint(a, -halfW, a.pos.y + height);
+      const aTR = offsetPoint(a, halfW, a.pos.y + height);
+      const bBL = offsetPoint(b, -halfW, b.pos.y - skirt);
+      const bBR = offsetPoint(b, halfW, b.pos.y - skirt);
+      const bTL = offsetPoint(b, -halfW, b.pos.y + height);
+      const bTR = offsetPoint(b, halfW, b.pos.y + height);
+
+      // Strict outward CCW winding for watertight 2-manifold solid (CSG-ready)
       pushQuad(pos, uv, aTL, aTR, bTR, bTL, [0, d0], [wTile, d0], [wTile, d1], [0, d1]);
-      pushQuad(pos, uv, aBL, bBL, bTL, aTL, [d0, 0], [d1, 0], [d1, hTile], [d0, hTile]);
-      pushQuad(pos, uv, bBR, aBR, aTR, bTR, [d1, 0], [d0, 0], [d0, hTile], [d1, hTile]);
-      if (!spline.closed && i === 0) pushQuad(pos, uv, aBR, aBL, aTL, aTR, [0, 0], [wTile, 0], [wTile, hTile], [0, hTile]);
-      if (!spline.closed && i === spanCount - 1) pushQuad(pos, uv, bBL, bBR, bTR, bTL, [0, 0], [wTile, 0], [wTile, hTile], [0, hTile]);
+      pushQuad(pos, uv, aBR, aBL, bBL, bBR, [wTile, d0], [0, d0], [0, d1], [wTile, d1]);
+      pushQuad(pos, uv, bBL, aBL, aTL, bTL, [d1, 0], [d0, 0], [d0, hTile], [d1, hTile]);
+      pushQuad(pos, uv, aBR, bBR, bTR, aTR, [d0, 0], [d1, 0], [d1, hTile], [d0, hTile]);
+      if (!spline.closed && i === 0) {
+        pushQuad(pos, uv, aBL, aBR, aTR, aTL, [0, 0], [wTile, 0], [wTile, hTile], [0, hTile]);
+      }
+      if (!spline.closed && i === spanCount - 1) {
+        pushQuad(pos, uv, bBR, bBL, bTL, bTR, [0, 0], [wTile, 0], [wTile, hTile], [0, hTile]);
+      }
     }
     return finalizeGeometry(pos, uv);
   }
@@ -237,7 +183,9 @@ export function buildSplineGeometry(
   const up = new THREE.Vector3(0, 1, 0);
   const fwd = new THREE.Vector3();
   const spacing = Math.max(1.4, Math.min(3.2, spline.width * 10));
-  const totalLen = samples[samples.length - 1]!.dist + (spline.closed ? samples[samples.length - 1]!.pos.distanceTo(samples[0]!.pos) : 0);
+  const totalLen =
+    samples[samples.length - 1]!.dist +
+    (spline.closed ? samples[samples.length - 1]!.pos.distanceTo(samples[0]!.pos) : 0);
   let nextPost = 0;
 
   for (let i = 0; i < samples.length; i += 1) {
@@ -258,38 +206,20 @@ export function buildSplineGeometry(
       for (const ry of railLevels) {
         const y0 = ry - railHalfH;
         const y1 = ry + railHalfH;
-        const a0L = new THREE.Vector3(a.pos.x - a.right.x * railHalfW, a.pos.y + y0, a.pos.z - a.right.z * railHalfW);
-        const a0R = new THREE.Vector3(a.pos.x + a.right.x * railHalfW, a.pos.y + y0, a.pos.z + a.right.z * railHalfW);
-        const a1L = new THREE.Vector3(a.pos.x - a.right.x * railHalfW, a.pos.y + y1, a.pos.z - a.right.z * railHalfW);
-        const a1R = new THREE.Vector3(a.pos.x + a.right.x * railHalfW, a.pos.y + y1, a.pos.z + a.right.z * railHalfW);
-        const b0L = new THREE.Vector3(b.pos.x - b.right.x * railHalfW, b.pos.y + y0, b.pos.z - b.right.z * railHalfW);
-        const b0R = new THREE.Vector3(b.pos.x + b.right.x * railHalfW, b.pos.y + y0, b.pos.z + b.right.z * railHalfW);
-        const b1L = new THREE.Vector3(b.pos.x - b.right.x * railHalfW, b.pos.y + y1, b.pos.z - b.right.z * railHalfW);
-        const b1R = new THREE.Vector3(b.pos.x + b.right.x * railHalfW, b.pos.y + y1, b.pos.z + b.right.z * railHalfW);
+        const a0L = offsetPoint(a, -railHalfW, a.pos.y + y0);
+        const a0R = offsetPoint(a, railHalfW, a.pos.y + y0);
+        const a1L = offsetPoint(a, -railHalfW, a.pos.y + y1);
+        const a1R = offsetPoint(a, railHalfW, a.pos.y + y1);
+        const b0L = offsetPoint(b, -railHalfW, b.pos.y + y0);
+        const b0R = offsetPoint(b, railHalfW, b.pos.y + y0);
+        const b1L = offsetPoint(b, -railHalfW, b.pos.y + y1);
+        const b1R = offsetPoint(b, railHalfW, b.pos.y + y1);
         pushQuad(pos, uv, a1L, a1R, b1R, b1L, [d0, 0], [d0, 0.2], [d1, 0.2], [d1, 0]);
         pushQuad(pos, uv, b0L, b0R, a0R, a0L, [d1, 0], [d1, 0.2], [d0, 0.2], [d0, 0]);
-        pushQuad(pos, uv, a0L, b0L, b1L, a1L, [d0, 0], [d1, 0], [d1, 0.2], [d0, 0.2]);
-        pushQuad(pos, uv, b0R, a0R, a1R, b1R, [d1, 0], [d0, 0], [d0, 0.2], [d1, 0.2]);
+        pushQuad(pos, uv, b0L, a0L, a1L, b1L, [d1, 0], [d0, 0], [d0, 0.2], [d1, 0.2]);
+        pushQuad(pos, uv, a0R, b0R, b1R, a1R, [d0, 0], [d1, 0], [d1, 0.2], [d0, 0.2]);
       }
     }
   }
   return finalizeGeometry(pos, uv);
-}
-
-export function computeSplineCenter(spline: SceneSpline3d): Vec3 {
-  if (spline.points.length === 0) return { x: 0, y: 0, z: 0 };
-  let sx = 0; let sy = 0; let sz = 0;
-  for (const p of spline.points) { sx += p.x; sy += p.y; sz += p.z; }
-  const n = spline.points.length;
-  return { x: sx / n, y: sy / n, z: sz / n };
-}
-
-export function computeSplineBoundingRadius(spline: SceneSpline3d): number {
-  const c = computeSplineCenter(spline);
-  let maxD = 1.5;
-  for (const p of spline.points) {
-    const d = Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z) + spline.width;
-    if (d > maxD) maxD = d;
-  }
-  return maxD;
 }

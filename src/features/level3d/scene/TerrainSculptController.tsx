@@ -3,18 +3,11 @@ import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { clampScale3d } from '../primitives/primitiveGeometry';
-import {
-  applyTerrainBrush,
-  createFlatTerrainHeights,
-  DEFAULT_TERRAIN_RESOLUTION,
-  updateTerrainGeometryHeights,
-} from '../primitives/terrainMorphEngine';
-import {
-  exportTerrainPaintDataUrl,
-  markTerrainPaintCurrent,
-  paintTerrainBrushDab,
-} from '../primitives/terrainPaintEngine';
+import { applyTerrainBrush, createFlatTerrainHeights, DEFAULT_TERRAIN_RESOLUTION, updateTerrainGeometryHeights } from '../primitives/terrainMorphEngine';
+import { exportTerrainPaintDataUrl, markTerrainPaintCurrent, paintTerrainBrushDab } from '../primitives/terrainPaintEngine';
+import { buildSyncedScatterPatches, captureTerrainScatterTrackPlan, type TerrainScatterTrackPlan } from '../scatter/scatterTerrainSync';
 import { isItemEffectivelyHidden, isItemEffectivelyLocked } from '../store/level3dGroupHelpers';
+import type { BatchItemPatch } from '../store/level3dHistory';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 
 interface TerrainSculptControllerProps {
@@ -25,10 +18,7 @@ interface TerrainSculptControllerProps {
 }
 
 export function TerrainSculptController({
-  objectMapRef,
-  orbitRef,
-  isTransformingRef,
-  lastTransformEndRef,
+  objectMapRef, orbitRef, isTransformingRef, lastTransformEndRef,
 }: TerrainSculptControllerProps) {
   const { camera, gl } = useThree();
   const cameraMode = useLevel3dStore((s) => s.cameraMode);
@@ -43,6 +33,7 @@ export function TerrainSculptController({
     return obj;
   });
   const commitObjectChange = useLevel3dStore((s) => s.commitObjectChange);
+  const commitMultiTransform = useLevel3dStore((s) => s.commitMultiTransform);
   const setTerrainBrushActive = useLevel3dStore((s) => s.setTerrainBrushActive);
 
   const ringRef = useRef<THREE.Mesh | null>(null);
@@ -51,6 +42,7 @@ export function TerrainSculptController({
   const activeModeRef = useRef<'sculpt' | 'paint' | null>(null);
   const beforeHeightsRef = useRef<number[] | null>(null);
   const workingHeightsRef = useRef<number[] | null>(null);
+  const scatterTrackPlanRef = useRef<TerrainScatterTrackPlan | null>(null);
   const beforePaintUrlRef = useRef<string | null>(null);
   const flattenTargetYRef = useRef(0);
   const modifiedRef = useRef(false);
@@ -64,27 +56,14 @@ export function TerrainSculptController({
     g.rotateX(-Math.PI / 2);
     return g;
   }, []);
-
   const ringMat = useMemo(
-    () =>
-      new THREE.MeshBasicMaterial({
-        color: '#f59e0b',
-        side: THREE.DoubleSide,
-        transparent: true,
-        opacity: 0.9,
-        depthTest: false,
-      }),
+    () => new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide, transparent: true, opacity: 0.9, depthTest: false }),
     [],
   );
 
   useEffect(() => {
-    if (terrainToolTab === 'paint') {
-      ringMat.color.set(paintErase ? '#ef4444' : paintColor);
-    } else {
-      ringMat.color.set('#f59e0b');
-    }
+    ringMat.color.set(terrainToolTab === 'paint' ? (paintErase ? '#ef4444' : paintColor) : '#f59e0b');
   }, [paintColor, paintErase, ringMat, terrainToolTab]);
-
   useEffect(() => () => ringGeo.dispose(), [ringGeo]);
   useEffect(() => () => ringMat.dispose(), [ringMat]);
 
@@ -103,14 +82,10 @@ export function TerrainSculptController({
       if (!(node instanceof THREE.Mesh)) return null;
       const rect = dom.getBoundingClientRect();
       if (rect.width <= 0 || rect.height <= 0) return null;
-      ndcRef.current.set(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1,
-      );
+      ndcRef.current.set(((clientX - rect.left) / rect.width) * 2 - 1, -((clientY - rect.top) / rect.height) * 2 + 1);
       raycasterRef.current.setFromCamera(ndcRef.current, camera);
       const hit = raycasterRef.current.intersectObject(node, false)[0];
-      if (!hit) return null;
-      return { hit, localPt: node.worldToLocal(hit.point.clone()), mesh: node };
+      return hit ? { hit, localPt: node.worldToLocal(hit.point.clone()), mesh: node } : null;
     };
 
     const finishStroke = () => {
@@ -125,10 +100,21 @@ export function TerrainSculptController({
       if (mode === 'sculpt') {
         const before = beforeHeightsRef.current;
         const after = workingHeightsRef.current;
+        const plan = scatterTrackPlanRef.current;
         beforeHeightsRef.current = null;
         workingHeightsRef.current = null;
+        scatterTrackPlanRef.current = null;
         if (modifiedRef.current && before && after) {
-          commitObjectChange(terrainId, { terrainHeights: before }, { terrainHeights: after });
+          const st = useLevel3dStore.getState();
+          const obj = st.objects.find((i) => i.id === terrainId);
+          const scatterPatches = obj
+            ? buildSyncedScatterPatches(obj, after, plan, st.scatterBrush.alignNormal)
+            : [];
+          const patches: BatchItemPatch[] = [
+            { kind: 'object', id: terrainId, before: { terrainHeights: before }, after: { terrainHeights: after } },
+            ...scatterPatches,
+          ];
+          commitMultiTransform(patches);
         }
       } else {
         const beforeUrl = beforePaintUrlRef.current;
@@ -136,11 +122,7 @@ export function TerrainSculptController({
         if (modifiedRef.current) {
           const afterUrl = exportTerrainPaintDataUrl(terrainId);
           markTerrainPaintCurrent(terrainId, afterUrl);
-          commitObjectChange(
-            terrainId,
-            { terrainPaintDataUrl: beforeUrl },
-            { terrainPaintDataUrl: afterUrl },
-          );
+          commitObjectChange(terrainId, { terrainPaintDataUrl: beforeUrl }, { terrainPaintDataUrl: afterUrl });
         }
       }
       modifiedRef.current = false;
@@ -165,17 +147,7 @@ export function TerrainSculptController({
       if (st.terrainToolTab === 'paint') {
         activeModeRef.current = 'paint';
         beforePaintUrlRef.current = obj.terrainPaintDataUrl ?? null;
-        if (
-          paintTerrainBrushDab(
-            terrainId,
-            clampScale3d(obj.scale.x),
-            clampScale3d(obj.scale.z),
-            res.localPt.x,
-            res.localPt.z,
-            st.terrainPaintBrush,
-            0.04,
-          )
-        ) {
+        if (paintTerrainBrushDab(terrainId, clampScale3d(obj.scale.x), clampScale3d(obj.scale.z), res.localPt.x, res.localPt.z, st.terrainPaintBrush, 0.04)) {
           modifiedRef.current = true;
         }
         return;
@@ -183,29 +155,21 @@ export function TerrainSculptController({
 
       activeModeRef.current = 'sculpt';
       const resolution = obj.terrainResolution ?? DEFAULT_TERRAIN_RESOLUTION;
-      const current =
-        obj.terrainHeights && obj.terrainHeights.length === (resolution + 1) * (resolution + 1)
-          ? [...obj.terrainHeights]
-          : createFlatTerrainHeights(resolution);
+      const current = obj.terrainHeights && obj.terrainHeights.length === (resolution + 1) * (resolution + 1)
+        ? [...obj.terrainHeights]
+        : createFlatTerrainHeights(resolution);
 
       beforeHeightsRef.current = [...current];
       workingHeightsRef.current = current;
+      scatterTrackPlanRef.current = captureTerrainScatterTrackPlan(obj, current, st.scatters, st.groups);
       flattenTargetYRef.current = res.localPt.y;
 
-      const changed = applyTerrainBrush(
-        current,
-        resolution,
-        clampScale3d(obj.scale.x),
-        clampScale3d(obj.scale.z),
-        res.localPt.x,
-        res.localPt.z,
-        st.terrainBrush,
-        flattenTargetYRef.current,
-        0.04,
-      );
+      const changed = applyTerrainBrush(current, resolution, clampScale3d(obj.scale.x), clampScale3d(obj.scale.z), res.localPt.x, res.localPt.z, st.terrainBrush, flattenTargetYRef.current, 0.04);
       if (changed) {
         modifiedRef.current = true;
         updateTerrainGeometryHeights(res.mesh.geometry, current);
+        const scatterPatches = buildSyncedScatterPatches(obj, current, scatterTrackPlanRef.current, st.scatterBrush.alignNormal);
+        if (scatterPatches.length > 0) st.updateMultiTransformLive(scatterPatches);
       }
     };
 
@@ -214,10 +178,7 @@ export function TerrainSculptController({
       if (!ringRef.current) return;
       if (res) {
         const st = useLevel3dStore.getState();
-        const r =
-          st.terrainToolTab === 'paint'
-            ? st.terrainPaintBrush.radius
-            : st.terrainBrush.radius;
+        const r = st.terrainToolTab === 'paint' ? st.terrainPaintBrush.radius : st.terrainBrush.radius;
         ringRef.current.visible = true;
         ringRef.current.position.set(res.hit.point.x, res.hit.point.y + 0.08, res.hit.point.z);
         ringRef.current.scale.set(r, 1, r);
@@ -232,7 +193,6 @@ export function TerrainSculptController({
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', finishStroke);
     window.addEventListener('blur', finishStroke);
-
     return () => {
       finishStroke();
       dom.removeEventListener('pointerdown', onPointerDown, true);
@@ -241,10 +201,7 @@ export function TerrainSculptController({
       window.removeEventListener('blur', finishStroke);
       if (ringRef.current) ringRef.current.visible = false;
     };
-  }, [
-    camera, commitObjectChange, enabled, gl, isTransformingRef,
-    lastTransformEndRef, objectMapRef, orbitRef, selectedTerrain?.id, setTerrainBrushActive,
-  ]);
+  }, [camera, commitMultiTransform, commitObjectChange, enabled, gl, isTransformingRef, lastTransformEndRef, objectMapRef, orbitRef, selectedTerrain?.id, setTerrainBrushActive]);
 
   useFrame((_, delta) => {
     const mode = activeModeRef.current;
@@ -260,17 +217,7 @@ export function TerrainSculptController({
 
     const dt = Math.min(0.05, delta);
     if (mode === 'paint') {
-      if (
-        paintTerrainBrushDab(
-          terrainId,
-          clampScale3d(obj.scale.x),
-          clampScale3d(obj.scale.z),
-          hitLocal.lx,
-          hitLocal.lz,
-          st.terrainPaintBrush,
-          dt,
-        )
-      ) {
+      if (paintTerrainBrushDab(terrainId, clampScale3d(obj.scale.x), clampScale3d(obj.scale.z), hitLocal.lx, hitLocal.lz, st.terrainPaintBrush, dt)) {
         modifiedRef.current = true;
       }
       return;
@@ -283,11 +230,12 @@ export function TerrainSculptController({
     if (changed) {
       modifiedRef.current = true;
       updateTerrainGeometryHeights(node.geometry, working);
+      const scatterPatches = buildSyncedScatterPatches(obj, working, scatterTrackPlanRef.current, st.scatterBrush.alignNormal);
+      if (scatterPatches.length > 0) st.updateMultiTransformLive(scatterPatches);
       gl.shadowMap.needsUpdate = true;
     }
   });
 
   if (!enabled) return null;
-
   return <mesh ref={ringRef} geometry={ringGeo} material={ringMat} renderOrder={20} visible={false} raycast={() => null} />;
 }

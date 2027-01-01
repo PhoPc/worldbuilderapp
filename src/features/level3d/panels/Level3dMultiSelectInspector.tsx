@@ -24,6 +24,7 @@ export function Level3dMultiSelectInspector() {
   const lights = useLevel3dStore((s) => s.lights);
   const texts = useLevel3dStore((s) => s.texts);
   const splines = useLevel3dStore((s) => s.splines);
+  const scatters = useLevel3dStore((s) => s.scatters);
   const groups = useLevel3dStore((s) => s.groups);
   const customAssets = useLevel3dStore((s) => s.customAssets);
   const selectedIds = useLevel3dStore((s) => s.selectedIds);
@@ -42,6 +43,7 @@ export function Level3dMultiSelectInspector() {
     let lightCount = 0;
     let textCount = 0;
     let splineCount = 0;
+    let scatterCount = 0;
     let anyGrouped = false;
     let allHidden = true;
     let allLocked = true;
@@ -50,14 +52,15 @@ export function Level3dMultiSelectInspector() {
       ...lights.filter((l) => idSet.has(l.id)).map((l) => { lightCount += 1; return l; }),
       ...texts.filter((tx) => idSet.has(tx.id)).map((tx) => { textCount += 1; return tx; }),
       ...splines.filter((sp) => idSet.has(sp.id)).map((sp) => { splineCount += 1; return sp; }),
+      ...scatters.filter((sc) => idSet.has(sc.id)).map((sc) => { scatterCount += 1; return sc; }),
     ];
     for (const item of allSel) {
       if (item.groupId) anyGrouped = true;
       if (!isItemEffectivelyHidden(item, groups)) allHidden = false;
       if (!isItemEffectivelyLocked(item, groups)) allLocked = false;
     }
-    return { objCount, lightCount, textCount, splineCount, anyGrouped, allHidden, allLocked };
-  }, [groups, lights, objects, selectedIds, splines, texts]);
+    return { objCount, lightCount, textCount, splineCount, scatterCount, anyGrouped, allHidden, allLocked };
+  }, [groups, lights, objects, scatters, selectedIds, splines, texts]);
 
   const handleSavePrefab = () => {
     const fallback = t('prefabs.defaultName', { count: selectedIds.length });
@@ -90,6 +93,7 @@ export function Level3dMultiSelectInspector() {
         <div className="grid grid-cols-2 gap-y-0.5 font-mono">
           <span>{t('outliner.filterObjects')}: {stats.objCount}</span>
           <span>{t('outliner.filterSplines')}: {stats.splineCount}</span>
+          <span>{t('outliner.filterScatters')}: {stats.scatterCount}</span>
           <span>{t('outliner.filterLights')}: {stats.lightCount}</span>
           <span>{t('outliner.filterTexts')}: {stats.textCount}</span>
         </div>

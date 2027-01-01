@@ -2,7 +2,7 @@ import { memo, useRef, useState } from 'react';
 import { Box, Loader2, Plus } from 'lucide-react';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
-import { registerCustomAssetFromFile } from '../customAssets/customAssetRegistry';
+import { importCustomAssetFiles } from '../customAssets/customAssetImportHelper';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 
 export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel() {
@@ -22,22 +22,19 @@ export const Level3dCustomObjectsPanel = memo(function Level3dCustomObjectsPanel
     event.target.value = '';
 
     setIsLoading(true);
-    let loaded = 0;
     try {
-      for (const file of files) {
-        if (file.size > 25 * 1024 * 1024) {
-          showToast(t('project.largeModelWarning', { name: file.name }));
-        }
-        try {
-          const asset = await registerCustomAssetFromFile(file);
-          addCustomAsset(asset);
-          loaded += 1;
-        } catch {
-          showToast(t('level3d.customObjectLoadError', { name: file.name }));
-        }
+      const { imported, failedNames, largeNames } = await importCustomAssetFiles(files);
+      for (const name of largeNames) {
+        showToast(t('project.largeModelWarning', { name }));
       }
-      if (loaded > 0) {
-        showToast(t('level3d.customObjectsAdded', { count: loaded }));
+      for (const asset of imported) {
+        addCustomAsset(asset);
+      }
+      for (const name of failedNames) {
+        showToast(t('level3d.customObjectLoadError', { name }));
+      }
+      if (imported.length > 0) {
+        showToast(t('level3d.customObjectsAdded', { count: imported.length }));
       }
     } finally {
       setIsLoading(false);

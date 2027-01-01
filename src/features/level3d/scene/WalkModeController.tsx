@@ -1,8 +1,9 @@
 import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { filterVisibleObjects, filterVisibleSplines } from '../store/level3dGroupHelpers';
+import { filterVisibleObjects, filterVisibleScatters, filterVisibleSplines } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
+import { disposeWalkCollisionCache } from './walkCollisionCache';
 import {
   collectWalkCollisionCache,
   PLAYER_EYE_HEIGHT,
@@ -24,6 +25,7 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
   const walkSpawnPoint = useLevel3dStore((state) => state.walkSpawnPoint);
   const objects = useLevel3dStore((state) => state.objects);
   const splines = useLevel3dStore((state) => state.splines);
+  const scatters = useLevel3dStore((state) => state.scatters);
   const groups = useLevel3dStore((state) => state.groups);
   const exitWalkMode = useLevel3dStore((state) => state.exitWalkMode);
 
@@ -40,6 +42,7 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
   });
 
   useEffect(() => {
+    disposeWalkCollisionCache(walkCacheRef.current);
     if (!enabled) {
       walkCacheRef.current = EMPTY_CACHE;
       return;
@@ -48,8 +51,13 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
       filterVisibleObjects(objects, groups),
       objectMapRef.current,
       filterVisibleSplines(splines, groups),
+      filterVisibleScatters(scatters, groups),
     );
-  }, [enabled, groups, objectMapRef, objects, splines]);
+    return () => {
+      disposeWalkCollisionCache(walkCacheRef.current);
+      walkCacheRef.current = EMPTY_CACHE;
+    };
+  }, [enabled, groups, objectMapRef, objects, scatters, splines]);
 
   useEffect(() => {
     if (!enabled) {
@@ -72,11 +80,13 @@ export function WalkModeController({ enabled, objectMapRef }: WalkModeController
 
     // Refresh collision cache once after spawn frame mounts
     const raf = window.requestAnimationFrame(() => {
+      disposeWalkCollisionCache(walkCacheRef.current);
       const st = useLevel3dStore.getState();
       walkCacheRef.current = collectWalkCollisionCache(
         filterVisibleObjects(st.objects, st.groups),
         objectMapRef.current,
         filterVisibleSplines(st.splines, st.groups),
+        filterVisibleScatters(st.scatters, st.groups),
       );
     });
 

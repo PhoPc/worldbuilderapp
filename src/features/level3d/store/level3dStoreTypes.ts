@@ -2,8 +2,9 @@ import type { Prefab3d } from '../prefabs/prefabStorage';
 import type {
   CameraMode, CameraRequest, CameraViewPreset, CsgOperation, CustomAsset3d, CutoutPresetKind,
   EditorCameraMode, EnvironmentLightingState, FontAsset3d, Level3dGroup, LightKind, MinimapTag,
-  PrimitiveKind, SceneLight3d, SceneObject3d, SceneSpline3d, SceneText3d, SplineMode,
-  TerrainBrushState, TerrainPaintBrushState, TerrainToolTab, TextureAsset3d, TransformTool, Vec3,
+  PrimitiveKind, ScatterBrushState, ScatterInstance3d, SceneLight3d, SceneObject3d, SceneScatter3d,
+  SceneSpline3d, SceneText3d, SplineMode, TerrainBrushState, TerrainPaintBrushState, TerrainToolTab,
+  TextureAsset3d, TransformTool, Vec3,
 } from '../types';
 import type { BatchItemPatch } from './level3dHistory';
 
@@ -14,6 +15,7 @@ export interface HydrateLevel3dSnapshot {
   lights: SceneLight3d[];
   texts?: SceneText3d[];
   splines?: SceneSpline3d[];
+  scatters?: SceneScatter3d[];
   groups?: Level3dGroup[];
   environment: EnvironmentLightingState;
   textures: TextureAsset3d[];
@@ -37,6 +39,9 @@ export interface Level3dState {
   splines: SceneSpline3d[];
   selectedSplineId: string | null;
   selectedSplinePointIndex: number | null;
+  scatters: SceneScatter3d[];
+  selectedScatterId: string | null;
+  scatterBrush: ScatterBrushState;
   splineDrawMode: SplineMode;
   splineDraftPoints: Vec3[];
   isDraggingTransform: boolean;
@@ -84,6 +89,16 @@ export interface Level3dState {
   selectText: (id: string | null) => void;
   selectSpline: (id: string | null) => void;
   selectSplinePoint: (splineId: string, pointIndex: number | null) => void;
+  selectScatter: (id: string | null) => void;
+  startScatterTool: () => void;
+  setScatterBrush: (patch: Partial<ScatterBrushState>) => void;
+  addScatterLayerTemp: (layer: SceneScatter3d) => void;
+  discardTempScatterLayer: (id: string) => void;
+  commitNewScatterLayer: (layer: SceneScatter3d) => void;
+  updateScatterLive: (id: string, patch: Partial<SceneScatter3d>) => void;
+  commitScatterChange: (id: string, before: Partial<SceneScatter3d>, after: Partial<SceneScatter3d>) => void;
+  commitScatterEraseBatch: (beforeById: Map<string, ScatterInstance3d[]>) => void;
+  clearScatterLayer: (id: string) => void;
   setDraggingTransform: (dragging: boolean) => void;
   setTerrainBrushActive: (active: boolean) => void;
   startSplineTool: (mode?: SplineMode) => void;

@@ -5,11 +5,13 @@ import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useTranslation } from '../../../shared/i18n';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { isCsgCutout } from '../primitives/csgEngine';
+import { ScatterBrushController } from '../scatter/ScatterBrushController';
+import { SceneScatterNode } from '../scatter/SceneScatterNode';
 import { SceneSplineNode } from '../splines/SceneSplineNode';
 import { SplinePointGizmo } from '../splines/SplinePointGizmo';
 import { SplineToolController } from '../splines/SplineToolController';
 import {
-  filterVisibleLights, filterVisibleObjects, filterVisibleSplines, filterVisibleTexts,
+  filterVisibleLights, filterVisibleObjects, filterVisibleScatters, filterVisibleSplines, filterVisibleTexts,
   findSceneItemById, isGroupLocked, isItemEffectivelyLocked,
 } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
@@ -47,13 +49,17 @@ export function Level3dViewport() {
   const lights = useLevel3dStore((s) => s.lights);
   const texts = useLevel3dStore((s) => s.texts);
   const splines = useLevel3dStore((s) => s.splines);
+  const scatters = useLevel3dStore((s) => s.scatters);
   const groups = useLevel3dStore((s) => s.groups);
   const selectedIds = useLevel3dStore((s) => s.selectedIds);
   const selectedId = useLevel3dStore((s) => s.selectedId);
   const selectedSplinePointIndex = useLevel3dStore((s) => s.selectedSplinePointIndex);
   const activeTool = useLevel3dStore((s) => s.activeTool);
+  const setActiveTool = useLevel3dStore((s) => s.setActiveTool);
   const splineDrawMode = useLevel3dStore((s) => s.splineDrawMode);
   const splineDraftPoints = useLevel3dStore((s) => s.splineDraftPoints);
+  const scatterBrushMode = useLevel3dStore((s) => s.scatterBrush.mode);
+  const scatterBrushRadius = useLevel3dStore((s) => s.scatterBrush.radius);
   const isDraggingTransform = useLevel3dStore((s) => s.isDraggingTransform);
   const cameraMode = useLevel3dStore((s) => s.cameraMode);
   const snapEnabled = useLevel3dStore((s) => s.snapEnabled);
@@ -97,6 +103,7 @@ export function Level3dViewport() {
   const visibleLights = useMemo(() => filterVisibleLights(lights, groups), [lights, groups]);
   const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
   const visibleSplines = useMemo(() => filterVisibleSplines(splines, groups), [splines, groups]);
+  const visibleScatters = useMemo(() => filterVisibleScatters(scatters, groups), [scatters, groups]);
   const visibleCutouts = useMemo(() => visibleObjects.filter(isCsgCutout), [visibleObjects]);
   const visibleTerrains = useMemo(() => visibleObjects.filter((o) => o.kind === 'terrain'), [visibleObjects]);
   const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
@@ -104,8 +111,7 @@ export function Level3dViewport() {
   const registerSceneNode = useCallback((id: string, node: THREE.Object3D | null) => {
     const map = objectMapRef.current;
     if ((map.get(id) ?? null) === node) return;
-    if (node) map.set(id, node);
-    else map.delete(id);
+    if (node) map.set(id, node); else map.delete(id);
     setSceneRefRevision((v) => v + 1);
   }, []);
 
@@ -113,40 +119,32 @@ export function Level3dViewport() {
   const handleContextRestored = useCallback(() => { setWebglLost(false); }, []);
 
   useEffect(() => () => {
-    const canvas = glCanvasRef.current;
-    if (!canvas) return;
-    canvas.removeEventListener('webglcontextlost', handleContextLost);
-    canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+    const c = glCanvasRef.current;
+    if (!c) return;
+    c.removeEventListener('webglcontextlost', handleContextLost);
+    c.removeEventListener('webglcontextrestored', handleContextRestored);
   }, [handleContextLost, handleContextRestored]);
 
   const handleCameraBasisChange = useCallback((quat: THREE.Quaternion) => { gizmoRef.current?.updateQuaternion(quat); }, []);
 
   const canSelectFromClick = useCallback(() => {
-    if (cameraMode === 'walk' || activeTool === 'spline') return false;
+    if (cameraMode === 'walk' || activeTool === 'spline' || activeTool === 'scatter') return false;
     if (isTransformingRef.current || wasOrbitDragRef.current) return false;
-    if (performance.now() - lastTransformEndRef.current < 180) return false;
-    return true;
+    return performance.now() - lastTransformEndRef.current >= 180;
   }, [activeTool, cameraMode]);
 
   const handleViewportSelect = useCallback((id: string, shiftKey: boolean) => {
     if (!canSelectFromClick()) return;
     const st = useLevel3dStore.getState();
-    const found = findSceneItemById(id, st.objects, st.lights, st.texts, st.splines);
+    const found = findSceneItemById(id, st.objects, st.lights, st.texts, st.splines, st.scatters);
     if (!found || isItemEffectivelyLocked(found.item, st.groups)) return;
     const gid = found.item.groupId ?? null;
     if (gid && !isGroupLocked(gid, st.groups) && !shiftKey) { selectGroup(gid, false); return; }
     toggleSelectItem(id, shiftKey);
   }, [canSelectFromClick, selectGroup, toggleSelectItem]);
 
-  const handleSelectSplinePoint = useCallback((splineId: string, pointIdx: number) => {
-    if (!canSelectFromClick()) return;
-    selectSplinePoint(splineId, pointIdx);
-  }, [canSelectFromClick, selectSplinePoint]);
-
-  const handlePointerMissed = useCallback(() => {
-    if (!canSelectFromClick()) return;
-    clearSelection();
-  }, [canSelectFromClick, clearSelection]);
+  const handleSelectSplinePoint = useCallback((splineId: string, pointIdx: number) => { if (canSelectFromClick()) selectSplinePoint(splineId, pointIdx); }, [canSelectFromClick, selectSplinePoint]);
+  const handlePointerMissed = useCallback(() => { if (canSelectFromClick()) clearSelection(); }, [canSelectFromClick, clearSelection]);
 
   useEffect(() => {
     if (!isDraggingPegman) return;
@@ -157,13 +155,12 @@ export function Level3dViewport() {
       setPegmanHoverPoint(null);
       if (pegmanDragMovedRef.current && hit) enterWalkMode({ x: hit.x, y: Math.max(0, hit.y), z: hit.z });
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
     return () => { window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); };
   }, [enterWalkMode, isDraggingPegman]);
 
   const isWalk = cameraMode === 'walk';
-  const activeName = useMemo(() => (selectedId ? findSceneItemById(selectedId, objects, lights, texts, splines)?.item.name ?? null : null), [lights, objects, selectedId, splines, texts]);
+  const activeName = useMemo(() => (selectedId ? findSceneItemById(selectedId, objects, lights, texts, splines, scatters)?.item.name ?? null : null), [lights, objects, scatters, selectedId, splines, texts]);
   const splineModeLabel = splineDrawMode === 'road' ? t('spline.modeRoad') : splineDrawMode === 'wall' ? t('spline.modeWall') : t('spline.modeFence');
 
   return (
@@ -178,8 +175,7 @@ export function Level3dViewport() {
       onPointerUp={(e) => { const s = pointerDownPosRef.current; pointerDownPosRef.current = null; if (s && Math.hypot(e.clientX - s.x, e.clientY - s.y) > 5) wasOrbitDragRef.current = true; }}
     >
       <Canvas
-        shadows="soft" dpr={[1, 1.5]}
-        gl={{ antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }}
+        shadows="soft" dpr={[1, 1.5]} gl={{ antialias: true, preserveDrawingBuffer: false, powerPreference: 'high-performance' }}
         onPointerMissed={handlePointerMissed}
         onCreated={({ gl }) => {
           glCanvasRef.current = gl.domElement;
@@ -196,8 +192,9 @@ export function Level3dViewport() {
           <SceneObjectMesh key={obj.id} object={obj} isSelected={!isWalk && selectedIdSet.has(obj.id)} isWalkMode={isWalk} isDraggingTransform={isDraggingTransform} visibleCutouts={visibleCutouts} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
         {visibleSplines.map((sp) => (
-          <SceneSplineNode key={sp.id} spline={sp} terrains={visibleTerrains} isSelected={!isWalk && selectedIdSet.has(sp.id)} isLocked={isItemEffectivelyLocked(sp, groups)} isWalkMode={isWalk} selectedPointIndex={selectedIds.length === 1 && selectedId === sp.id ? selectedSplinePointIndex : null} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} onSelectPoint={handleSelectSplinePoint} />
+          <SceneSplineNode key={sp.id} spline={sp} terrains={visibleTerrains} visibleCutouts={visibleCutouts} isDraggingTransform={isDraggingTransform} isSelected={!isWalk && selectedIdSet.has(sp.id)} isLocked={isItemEffectivelyLocked(sp, groups)} isWalkMode={isWalk} selectedPointIndex={selectedIds.length === 1 && selectedId === sp.id ? selectedSplinePointIndex : null} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} onSelectPoint={handleSelectSplinePoint} />
         ))}
+        {visibleScatters.map((sc) => (<SceneScatterNode key={sc.id} scatter={sc} />))}
         {visibleLights.map((light) => (
           <SceneLightNode key={light.id} light={light} isSelected={!isWalk && selectedIdSet.has(light.id)} hideHelpers={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
@@ -205,6 +202,7 @@ export function Level3dViewport() {
           <SceneTextNode key={item.id} item={item} isSelected={!isWalk && selectedIdSet.has(item.id)} isWalkMode={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
         <SplineToolController raycastRef={raycastRef} />
+        <ScatterBrushController objectMapRef={objectMapRef} orbitRef={orbitRef} />
         <SplinePointGizmo objectMapRef={objectMapRef} sceneRefRevision={sceneRefRevision} orbitRef={orbitRef} isTransformingRef={isTransformingRef} lastTransformEndRef={lastTransformEndRef} />
         <TerrainSculptController objectMapRef={objectMapRef} orbitRef={orbitRef} isTransformingRef={isTransformingRef} lastTransformEndRef={lastTransformEndRef} />
         <TransformGizmoController objectMapRef={objectMapRef} sceneRefRevision={sceneRefRevision} orbitRef={orbitRef} isTransformingRef={isTransformingRef} lastTransformEndRef={lastTransformEndRef} />
@@ -216,14 +214,14 @@ export function Level3dViewport() {
         onClickWalk={() => { if (pegmanDragMovedRef.current) return; const tgt = raycastRef.current?.getOrbitTarget(); enterWalkMode(tgt ? { x: tgt.x, y: 0, z: tgt.z + 3 } : { x: 0, y: 0, z: 4 }); }}
         onExitWalk={exitWalkMode}
       />
-
       {!isWalk && <CamRotationGizmo ref={gizmoRef} onSelectPreset={requestCameraPreset} />}
-
       <ViewportStatusBar
-        webglLost={webglLost} objectCount={objects.length + splines.length} cameraMode={cameraMode}
+        webglLost={webglLost} objectCount={objects.length + splines.length + scatters.length} cameraMode={cameraMode}
         activeTool={activeTool} splineDrawMode={splineDrawMode} splineDraftCount={splineDraftPoints.length}
+        scatterBrushMode={scatterBrushMode} scatterBrushRadius={scatterBrushRadius}
         snapEnabled={snapEnabled} stepScale={stepScale} selectedCount={selectedIds.length} activeName={activeName}
         onFinishSpline={() => finishSplineDraft(splineModeLabel)} onCancelSpline={cancelSplineDraft}
+        onExitScatter={() => setActiveTool('select')}
       />
     </main>
   );

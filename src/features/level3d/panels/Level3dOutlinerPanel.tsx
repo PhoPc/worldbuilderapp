@@ -25,6 +25,7 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
   const lights = useLevel3dStore((s) => s.lights);
   const texts = useLevel3dStore((s) => s.texts);
   const splines = useLevel3dStore((s) => s.splines);
+  const scatters = useLevel3dStore((s) => s.scatters);
   const groups = useLevel3dStore((s) => s.groups);
   const selectedIds = useLevel3dStore((s) => s.selectedIds);
   const toggleSelectItem = useLevel3dStore((s) => s.toggleSelectItem);
@@ -40,11 +41,11 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
   const renameItem = useLevel3dStore((s) => s.renameItem);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const totalCount = objects.length + lights.length + texts.length + splines.length;
+  const totalCount = objects.length + lights.length + texts.length + splines.length + scatters.length;
 
   const allEntries = useMemo(
-    () => buildOutlinerEntries(objects, lights, texts, splines),
-    [lights, objects, splines, texts],
+    () => buildOutlinerEntries(objects, lights, texts, splines, scatters),
+    [lights, objects, scatters, splines, texts],
   );
 
   const normalizedQuery = query.trim().toLowerCase();
@@ -71,6 +72,7 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
     { id: 'all', label: t('outliner.filterAll') },
     { id: 'object', label: t('outliner.filterObjects') },
     { id: 'spline', label: t('outliner.filterSplines') },
+    { id: 'scatter', label: t('outliner.filterScatters') },
     { id: 'light', label: t('outliner.filterLights') },
     { id: 'text', label: t('outliner.filterTexts') },
   ];
@@ -80,6 +82,7 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
       key={entry.id}
       label={entry.name}
       icon={entry.icon}
+      badge={entry.badge}
       indented={indented}
       isSelected={selectedSet.has(entry.id)}
       isHidden={entry.hidden}
@@ -136,7 +139,7 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
             )}
           </div>
 
-          <div className="grid grid-cols-5 gap-1">
+          <div className="grid grid-cols-3 gap-1">
             {filterTabs.map((tab) => (
               <button
                 key={tab.id} type="button" onClick={() => setFilter(tab.id)}

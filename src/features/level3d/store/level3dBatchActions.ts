@@ -1,9 +1,8 @@
-import type { Level3dGroup, SceneLight3d, SceneObject3d, SceneSpline3d, SceneText3d } from '../types';
+import type { Level3dGroup, SceneLight3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d } from '../types';
 import { applyBatchItemPatches, applyBatchLevel3dCommand } from './level3dBatchApply';
-import {
-  cloneLevel3dGroups, isItemEffectivelyLocked, pruneEmptyGroups, syncPrimarySelection,
-} from './level3dGroupHelpers';
+import { cloneLevel3dGroups, isItemEffectivelyLocked, pruneEmptyGroups, syncPrimarySelection } from './level3dGroupHelpers';
 import type { BatchItemPatch, Level3dCommand } from './level3dHistory';
+import { cloneSceneScatter3d } from './level3dScatterHelpers';
 import { makeLevel3dId } from './level3dSpawnHelpers';
 import { cloneSceneSpline3d, translateSplinePoints } from './level3dSplineHelpers';
 import { cloneSceneLight3d, cloneSceneObject3d, round3d, type Level3dHistorySlice } from './level3dStoreHelpers';
@@ -12,54 +11,47 @@ import { cloneSceneText3d } from './level3dTextHelpers';
 export { applyBatchItemPatches, applyBatchLevel3dCommand };
 
 export interface BatchActionSlice {
-  objects: SceneObject3d[];
-  lights: SceneLight3d[];
-  texts: SceneText3d[];
-  splines: SceneSpline3d[];
-  groups: Level3dGroup[];
-  selectedIds: string[];
-  snapEnabled: boolean;
-  stepScale: number;
+  objects: SceneObject3d[]; lights: SceneLight3d[]; texts: SceneText3d[]; splines: SceneSpline3d[]; scatters: SceneScatter3d[];
+  groups: Level3dGroup[]; selectedIds: string[]; snapEnabled: boolean; stepScale: number;
 }
 
-export interface BatchActionResult {
-  command: Level3dCommand;
-  nextState: Partial<Level3dHistorySlice>;
-}
+export interface BatchActionResult { command: Level3dCommand; nextState: Partial<Level3dHistorySlice>; }
 
 export function buildCreateGroupAction(state: BatchActionSlice, defaultName?: string): BatchActionResult | null {
   const idSet = new Set(state.selectedIds);
   const patches: BatchItemPatch[] = [];
   const newGroupId = makeLevel3dId('grp');
-  const baseName = defaultName?.trim() || `Group ${state.groups.length + 1}`;
-
-  for (const obj of state.objects) if (idSet.has(obj.id) && !isItemEffectivelyLocked(obj, state.groups)) patches.push({ kind: 'object', id: obj.id, before: { groupId: obj.groupId ?? null }, after: { groupId: newGroupId } });
-  for (const light of state.lights) if (idSet.has(light.id) && !isItemEffectivelyLocked(light, state.groups)) patches.push({ kind: 'light', id: light.id, before: { groupId: light.groupId ?? null }, after: { groupId: newGroupId } });
-  for (const text of state.texts) if (idSet.has(text.id) && !isItemEffectivelyLocked(text, state.groups)) patches.push({ kind: 'text', id: text.id, before: { groupId: text.groupId ?? null }, after: { groupId: newGroupId } });
-  for (const spline of state.splines) if (idSet.has(spline.id) && !isItemEffectivelyLocked(spline, state.groups)) patches.push({ kind: 'spline', id: spline.id, before: { groupId: spline.groupId ?? null }, after: { groupId: newGroupId } });
+  for (const o of state.objects) if (idSet.has(o.id) && !isItemEffectivelyLocked(o, state.groups)) patches.push({ kind: 'object', id: o.id, before: { groupId: o.groupId ?? null }, after: { groupId: newGroupId } });
+  for (const l of state.lights) if (idSet.has(l.id) && !isItemEffectivelyLocked(l, state.groups)) patches.push({ kind: 'light', id: l.id, before: { groupId: l.groupId ?? null }, after: { groupId: newGroupId } });
+  for (const t of state.texts) if (idSet.has(t.id) && !isItemEffectivelyLocked(t, state.groups)) patches.push({ kind: 'text', id: t.id, before: { groupId: t.groupId ?? null }, after: { groupId: newGroupId } });
+  for (const sp of state.splines) if (idSet.has(sp.id) && !isItemEffectivelyLocked(sp, state.groups)) patches.push({ kind: 'spline', id: sp.id, before: { groupId: sp.groupId ?? null }, after: { groupId: newGroupId } });
+  for (const sc of state.scatters) if (idSet.has(sc.id) && !isItemEffectivelyLocked(sc, state.groups)) patches.push({ kind: 'scatter', id: sc.id, before: { groupId: sc.groupId ?? null }, after: { groupId: newGroupId } });
   if (patches.length === 0) return null;
 
   const groupsBefore = cloneLevel3dGroups(state.groups);
-  const newGroup: Level3dGroup = { id: newGroupId, name: baseName, collapsed: false, hidden: false, locked: false };
+  const newGroup: Level3dGroup = { id: newGroupId, name: defaultName?.trim() || `Group ${state.groups.length + 1}`, collapsed: false, hidden: false, locked: false };
   const updated = applyBatchItemPatches(state, patches, 'after');
-  const groupsAfter = pruneEmptyGroups([...groupsBefore, newGroup], updated.objects, updated.lights, updated.texts, updated.splines);
+  const groupsAfter = pruneEmptyGroups([...groupsBefore, newGroup], updated.objects, updated.lights, updated.texts, updated.splines, updated.scatters);
   const nextSelectedIds = patches.map((p) => p.id);
-  const command: Level3dCommand = { type: 'batch-update', patches, groupsBefore, groupsAfter, prevSelectedIds: [...state.selectedIds], nextSelectedIds };
-  return { command, nextState: { ...updated, groups: groupsAfter, ...syncPrimarySelection(nextSelectedIds, updated.objects, updated.lights, updated.texts, updated.splines) } };
+  return {
+    command: { type: 'batch-update', patches, groupsBefore, groupsAfter, prevSelectedIds: [...state.selectedIds], nextSelectedIds },
+    nextState: { ...updated, groups: groupsAfter, ...syncPrimarySelection(nextSelectedIds, updated.objects, updated.lights, updated.texts, updated.splines, updated.scatters) },
+  };
 }
 
 export function buildUngroupAction(state: BatchActionSlice): BatchActionResult | null {
   const idSet = new Set(state.selectedIds);
   const patches: BatchItemPatch[] = [];
-  for (const obj of state.objects) if (idSet.has(obj.id) && obj.groupId && !isItemEffectivelyLocked(obj, state.groups)) patches.push({ kind: 'object', id: obj.id, before: { groupId: obj.groupId }, after: { groupId: null } });
-  for (const light of state.lights) if (idSet.has(light.id) && light.groupId && !isItemEffectivelyLocked(light, state.groups)) patches.push({ kind: 'light', id: light.id, before: { groupId: light.groupId }, after: { groupId: null } });
-  for (const text of state.texts) if (idSet.has(text.id) && text.groupId && !isItemEffectivelyLocked(text, state.groups)) patches.push({ kind: 'text', id: text.id, before: { groupId: text.groupId }, after: { groupId: null } });
-  for (const spline of state.splines) if (idSet.has(spline.id) && spline.groupId && !isItemEffectivelyLocked(spline, state.groups)) patches.push({ kind: 'spline', id: spline.id, before: { groupId: spline.groupId }, after: { groupId: null } });
+  for (const o of state.objects) if (idSet.has(o.id) && o.groupId && !isItemEffectivelyLocked(o, state.groups)) patches.push({ kind: 'object', id: o.id, before: { groupId: o.groupId }, after: { groupId: null } });
+  for (const l of state.lights) if (idSet.has(l.id) && l.groupId && !isItemEffectivelyLocked(l, state.groups)) patches.push({ kind: 'light', id: l.id, before: { groupId: l.groupId }, after: { groupId: null } });
+  for (const t of state.texts) if (idSet.has(t.id) && t.groupId && !isItemEffectivelyLocked(t, state.groups)) patches.push({ kind: 'text', id: t.id, before: { groupId: t.groupId }, after: { groupId: null } });
+  for (const sp of state.splines) if (idSet.has(sp.id) && sp.groupId && !isItemEffectivelyLocked(sp, state.groups)) patches.push({ kind: 'spline', id: sp.id, before: { groupId: sp.groupId }, after: { groupId: null } });
+  for (const sc of state.scatters) if (idSet.has(sc.id) && sc.groupId && !isItemEffectivelyLocked(sc, state.groups)) patches.push({ kind: 'scatter', id: sc.id, before: { groupId: sc.groupId }, after: { groupId: null } });
   if (patches.length === 0) return null;
 
   const groupsBefore = cloneLevel3dGroups(state.groups);
   const updated = applyBatchItemPatches(state, patches, 'after');
-  const groupsAfter = pruneEmptyGroups(groupsBefore, updated.objects, updated.lights, updated.texts, updated.splines);
+  const groupsAfter = pruneEmptyGroups(groupsBefore, updated.objects, updated.lights, updated.texts, updated.splines, updated.scatters);
   return { command: { type: 'batch-update', patches, groupsBefore, groupsAfter }, nextState: { ...updated, groups: groupsAfter } };
 }
 
@@ -71,8 +63,7 @@ export function buildDuplicateSelectedAction(state: BatchActionSlice): BatchActi
   const newGroups: Level3dGroup[] = [];
   const mapGroupId = (gid: string | null | undefined): string | null => {
     if (!gid) return null;
-    const existing = groupIdRemap.get(gid);
-    if (existing) return existing;
+    if (groupIdRemap.has(gid)) return groupIdRemap.get(gid)!;
     const srcGroup = state.groups.find((g) => g.id === gid);
     if (!srcGroup) return null;
     const nextId = makeLevel3dId('grp');
@@ -81,31 +72,23 @@ export function buildDuplicateSelectedAction(state: BatchActionSlice): BatchActi
     return nextId;
   };
 
-  const newObjects: SceneObject3d[] = [];
-  const newLights: SceneLight3d[] = [];
-  const newTexts: SceneText3d[] = [];
-  const newSplines: SceneSpline3d[] = [];
-  for (const obj of state.objects) if (idSet.has(obj.id)) newObjects.push({ ...cloneSceneObject3d(obj), id: makeLevel3dId('obj'), name: `${obj.name} Copy`, groupId: mapGroupId(obj.groupId), locked: false, position: { ...obj.position, x: round3d(obj.position.x + off) } });
-  for (const light of state.lights) if (idSet.has(light.id)) newLights.push({ ...cloneSceneLight3d(light), id: makeLevel3dId('light'), name: `${light.name} Copy`, groupId: mapGroupId(light.groupId), locked: false, position: { ...light.position, x: round3d(light.position.x + off) } });
-  for (const text of state.texts) if (idSet.has(text.id)) newTexts.push({ ...cloneSceneText3d(text), id: makeLevel3dId('txt'), name: `${text.name} Copy`, groupId: mapGroupId(text.groupId), locked: false, position: { ...text.position, x: round3d(text.position.x + off) } });
-  for (const spline of state.splines) if (idSet.has(spline.id)) newSplines.push({ ...cloneSceneSpline3d(spline), id: makeLevel3dId('spline'), name: `${spline.name} Copy`, groupId: mapGroupId(spline.groupId), locked: false, points: translateSplinePoints(spline.points, off, 0, 0) });
+  const newObjects: SceneObject3d[] = []; const newLights: SceneLight3d[] = [];
+  const newTexts: SceneText3d[] = []; const newSplines: SceneSpline3d[] = []; const newScatters: SceneScatter3d[] = [];
+  for (const o of state.objects) if (idSet.has(o.id)) newObjects.push({ ...cloneSceneObject3d(o), id: makeLevel3dId('obj'), name: `${o.name} Copy`, groupId: mapGroupId(o.groupId), locked: false, position: { ...o.position, x: round3d(o.position.x + off) } });
+  for (const l of state.lights) if (idSet.has(l.id)) newLights.push({ ...cloneSceneLight3d(l), id: makeLevel3dId('light'), name: `${l.name} Copy`, groupId: mapGroupId(l.groupId), locked: false, position: { ...l.position, x: round3d(l.position.x + off) } });
+  for (const t of state.texts) if (idSet.has(t.id)) newTexts.push({ ...cloneSceneText3d(t), id: makeLevel3dId('txt'), name: `${t.name} Copy`, groupId: mapGroupId(t.groupId), locked: false, position: { ...t.position, x: round3d(t.position.x + off) } });
+  for (const sp of state.splines) if (idSet.has(sp.id)) newSplines.push({ ...cloneSceneSpline3d(sp), id: makeLevel3dId('spline'), name: `${sp.name} Copy`, groupId: mapGroupId(sp.groupId), locked: false, points: translateSplinePoints(sp.points, off, 0, 0) });
+  for (const sc of state.scatters) if (idSet.has(sc.id)) newScatters.push({ ...cloneSceneScatter3d(sc), id: makeLevel3dId('scatter'), name: `${sc.name} Copy`, groupId: mapGroupId(sc.groupId), locked: false });
 
-  const nextSelectedIds = [...newObjects.map((o) => o.id), ...newLights.map((l) => l.id), ...newTexts.map((t) => t.id), ...newSplines.map((s) => s.id)];
+  const nextSelectedIds = [...newObjects.map((o) => o.id), ...newLights.map((l) => l.id), ...newTexts.map((t) => t.id), ...newSplines.map((s) => s.id), ...newScatters.map((s) => s.id)];
   if (nextSelectedIds.length === 0) return null;
-
-  const groupsBefore = cloneLevel3dGroups(state.groups);
-  const groupsAfter = [...groupsBefore, ...newGroups];
-  const objects = [...state.objects, ...newObjects];
-  const lights = [...state.lights, ...newLights];
-  const texts = [...state.texts, ...newTexts];
-  const splines = [...state.splines, ...newSplines];
-  const command: Level3dCommand = {
-    type: 'batch-add',
-    objects: newObjects.map(cloneSceneObject3d), lights: newLights.map(cloneSceneLight3d),
-    texts: newTexts.map(cloneSceneText3d), splines: newSplines.map(cloneSceneSpline3d),
-    groupsBefore, groupsAfter, prevSelectedIds: [...state.selectedIds], nextSelectedIds,
+  const groupsBefore = cloneLevel3dGroups(state.groups); const groupsAfter = [...groupsBefore, ...newGroups];
+  const objects = [...state.objects, ...newObjects]; const lights = [...state.lights, ...newLights];
+  const texts = [...state.texts, ...newTexts]; const splines = [...state.splines, ...newSplines]; const scatters = [...state.scatters, ...newScatters];
+  return {
+    command: { type: 'batch-add', objects: newObjects.map(cloneSceneObject3d), lights: newLights.map(cloneSceneLight3d), texts: newTexts.map(cloneSceneText3d), splines: newSplines.map(cloneSceneSpline3d), scatters: newScatters.map(cloneSceneScatter3d), groupsBefore, groupsAfter, prevSelectedIds: [...state.selectedIds], nextSelectedIds },
+    nextState: { objects, lights, texts, splines, scatters, groups: groupsAfter, ...syncPrimarySelection(nextSelectedIds, objects, lights, texts, splines, scatters) },
   };
-  return { command, nextState: { objects, lights, texts, splines, groups: groupsAfter, ...syncPrimarySelection(nextSelectedIds, objects, lights, texts, splines) } };
 }
 
 export function buildDeleteSelectedAction(state: BatchActionSlice): BatchActionResult | null {
@@ -114,83 +97,69 @@ export function buildDeleteSelectedAction(state: BatchActionSlice): BatchActionR
   const rmLights: Array<{ item: SceneLight3d; index: number }> = [];
   const rmTexts: Array<{ item: SceneText3d; index: number }> = [];
   const rmSplines: Array<{ item: SceneSpline3d; index: number }> = [];
-
+  const rmScatters: Array<{ item: SceneScatter3d; index: number }> = [];
   state.objects.forEach((item, index) => { if (idSet.has(item.id) && !isItemEffectivelyLocked(item, state.groups)) rmObjects.push({ item: cloneSceneObject3d(item), index }); });
   state.lights.forEach((item, index) => { if (idSet.has(item.id) && !isItemEffectivelyLocked(item, state.groups)) rmLights.push({ item: cloneSceneLight3d(item), index }); });
   state.texts.forEach((item, index) => { if (idSet.has(item.id) && !isItemEffectivelyLocked(item, state.groups)) rmTexts.push({ item: cloneSceneText3d(item), index }); });
   state.splines.forEach((item, index) => { if (idSet.has(item.id) && !isItemEffectivelyLocked(item, state.groups)) rmSplines.push({ item: cloneSceneSpline3d(item), index }); });
-  if (rmObjects.length === 0 && rmLights.length === 0 && rmTexts.length === 0 && rmSplines.length === 0) return null;
+  state.scatters.forEach((item, index) => { if (idSet.has(item.id) && !isItemEffectivelyLocked(item, state.groups)) rmScatters.push({ item: cloneSceneScatter3d(item), index }); });
+  if (rmObjects.length + rmLights.length + rmTexts.length + rmSplines.length + rmScatters.length === 0) return null;
 
-  const delObjIds = new Set(rmObjects.map((r) => r.item.id));
-  const delLightIds = new Set(rmLights.map((r) => r.item.id));
-  const delTextIds = new Set(rmTexts.map((r) => r.item.id));
-  const delSplineIds = new Set(rmSplines.map((r) => r.item.id));
-  const objects = state.objects.filter((o) => !delObjIds.has(o.id));
-  const lights = state.lights.filter((l) => !delLightIds.has(l.id));
-  const texts = state.texts.filter((t) => !delTextIds.has(t.id));
-  const splines = state.splines.filter((s) => !delSplineIds.has(s.id));
+  const delIds = new Set([...rmObjects, ...rmLights, ...rmTexts, ...rmSplines, ...rmScatters].map((r) => r.item.id));
+  const objects = state.objects.filter((o) => !delIds.has(o.id));
+  const lights = state.lights.filter((l) => !delIds.has(l.id));
+  const texts = state.texts.filter((t) => !delIds.has(t.id));
+  const splines = state.splines.filter((s) => !delIds.has(s.id));
+  const scatters = state.scatters.filter((s) => !delIds.has(s.id));
   const groupsBefore = cloneLevel3dGroups(state.groups);
-  const groupsAfter = pruneEmptyGroups(groupsBefore, objects, lights, texts, splines);
-  const nextSelectedIds = state.selectedIds.filter((id) => !delObjIds.has(id) && !delLightIds.has(id) && !delTextIds.has(id) && !delSplineIds.has(id));
-  const command: Level3dCommand = {
-    type: 'batch-remove', objects: rmObjects, lights: rmLights, texts: rmTexts, splines: rmSplines,
-    groupsBefore, groupsAfter, prevSelectedIds: [...state.selectedIds], nextSelectedIds,
+  const groupsAfter = pruneEmptyGroups(groupsBefore, objects, lights, texts, splines, scatters);
+  const nextSelectedIds = state.selectedIds.filter((id) => !delIds.has(id));
+  return {
+    command: { type: 'batch-remove', objects: rmObjects, lights: rmLights, texts: rmTexts, splines: rmSplines, scatters: rmScatters, groupsBefore, groupsAfter, prevSelectedIds: [...state.selectedIds], nextSelectedIds },
+    nextState: { objects, lights, texts, splines, scatters, groups: groupsAfter, ...syncPrimarySelection(nextSelectedIds, objects, lights, texts, splines, scatters) },
   };
-  return { command, nextState: { objects, lights, texts, splines, groups: groupsAfter, ...syncPrimarySelection(nextSelectedIds, objects, lights, texts, splines) } };
 }
 
 export function buildToggleItemFieldAction(state: BatchActionSlice, id: string, field: 'hidden' | 'locked'): BatchActionResult | null {
-  const o = state.objects.find((x) => x.id === id);
-  if (o) { const p: BatchItemPatch = { kind: 'object', id, before: { [field]: Boolean(o[field]) }, after: { [field]: !o[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
-  const l = state.lights.find((x) => x.id === id);
-  if (l) { const p: BatchItemPatch = { kind: 'light', id, before: { [field]: Boolean(l[field]) }, after: { [field]: !l[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
-  const t = state.texts.find((x) => x.id === id);
-  if (t) { const p: BatchItemPatch = { kind: 'text', id, before: { [field]: Boolean(t[field]) }, after: { [field]: !t[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
-  const s = state.splines.find((x) => x.id === id);
-  if (s) { const p: BatchItemPatch = { kind: 'spline', id, before: { [field]: Boolean(s[field]) }, after: { [field]: !s[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const o = state.objects.find((x) => x.id === id); if (o) { const p: BatchItemPatch = { kind: 'object', id, before: { [field]: Boolean(o[field]) }, after: { [field]: !o[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const l = state.lights.find((x) => x.id === id); if (l) { const p: BatchItemPatch = { kind: 'light', id, before: { [field]: Boolean(l[field]) }, after: { [field]: !l[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const t = state.texts.find((x) => x.id === id); if (t) { const p: BatchItemPatch = { kind: 'text', id, before: { [field]: Boolean(t[field]) }, after: { [field]: !t[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const sp = state.splines.find((x) => x.id === id); if (sp) { const p: BatchItemPatch = { kind: 'spline', id, before: { [field]: Boolean(sp[field]) }, after: { [field]: !sp[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const sc = state.scatters.find((x) => x.id === id); if (sc) { const p: BatchItemPatch = { kind: 'scatter', id, before: { [field]: Boolean(sc[field]) }, after: { [field]: !sc[field] } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
   return null;
 }
 
 export function buildSetSelectionFieldAction(state: BatchActionSlice, field: 'hidden' | 'locked', value: boolean): BatchActionResult | null {
-  const idSet = new Set(state.selectedIds);
-  const patches: BatchItemPatch[] = [];
+  const idSet = new Set(state.selectedIds); const patches: BatchItemPatch[] = [];
   for (const o of state.objects) if (idSet.has(o.id) && Boolean(o[field]) !== value) patches.push({ kind: 'object', id: o.id, before: { [field]: Boolean(o[field]) }, after: { [field]: value } });
   for (const l of state.lights) if (idSet.has(l.id) && Boolean(l[field]) !== value) patches.push({ kind: 'light', id: l.id, before: { [field]: Boolean(l[field]) }, after: { [field]: value } });
   for (const t of state.texts) if (idSet.has(t.id) && Boolean(t[field]) !== value) patches.push({ kind: 'text', id: t.id, before: { [field]: Boolean(t[field]) }, after: { [field]: value } });
-  for (const s of state.splines) if (idSet.has(s.id) && Boolean(s[field]) !== value) patches.push({ kind: 'spline', id: s.id, before: { [field]: Boolean(s[field]) }, after: { [field]: value } });
-  if (patches.length === 0) return null;
-  return { command: { type: 'batch-update', patches }, nextState: applyBatchItemPatches(state, patches, 'after') };
+  for (const sp of state.splines) if (idSet.has(sp.id) && Boolean(sp[field]) !== value) patches.push({ kind: 'spline', id: sp.id, before: { [field]: Boolean(sp[field]) }, after: { [field]: value } });
+  for (const sc of state.scatters) if (idSet.has(sc.id) && Boolean(sc[field]) !== value) patches.push({ kind: 'scatter', id: sc.id, before: { [field]: Boolean(sc[field]) }, after: { [field]: value } });
+  return patches.length > 0 ? { command: { type: 'batch-update', patches }, nextState: applyBatchItemPatches(state, patches, 'after') } : null;
 }
 
 export function buildToggleGroupFieldAction(state: BatchActionSlice, groupId: string, field: 'hidden' | 'locked'): BatchActionResult | null {
-  const idx = state.groups.findIndex((g) => g.id === groupId);
-  if (idx < 0) return null;
-  const before = cloneLevel3dGroups(state.groups);
-  const after = cloneLevel3dGroups(state.groups);
+  const idx = state.groups.findIndex((g) => g.id === groupId); if (idx < 0) return null;
+  const before = cloneLevel3dGroups(state.groups); const after = cloneLevel3dGroups(state.groups);
   after[idx] = { ...after[idx]!, [field]: !Boolean(after[idx]![field]) };
   return { command: { type: 'update-groups', before, after }, nextState: { groups: after } };
 }
 
 export function buildRenameGroupAction(state: BatchActionSlice, groupId: string, name: string): BatchActionResult | null {
-  const clean = name.trim();
-  const idx = state.groups.findIndex((g) => g.id === groupId);
+  const clean = name.trim(); const idx = state.groups.findIndex((g) => g.id === groupId);
   if (!clean || idx < 0 || state.groups[idx]!.name === clean) return null;
-  const before = cloneLevel3dGroups(state.groups);
-  const after = cloneLevel3dGroups(state.groups);
+  const before = cloneLevel3dGroups(state.groups); const after = cloneLevel3dGroups(state.groups);
   after[idx] = { ...after[idx]!, name: clean };
   return { command: { type: 'update-groups', before, after }, nextState: { groups: after } };
 }
 
 export function buildRenameItemAction(state: BatchActionSlice, id: string, name: string): BatchActionResult | null {
-  const clean = name.trim();
-  if (!clean) return null;
-  const o = state.objects.find((x) => x.id === id);
-  if (o && o.name !== clean) { const p: BatchItemPatch = { kind: 'object', id, before: { name: o.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
-  const l = state.lights.find((x) => x.id === id);
-  if (l && l.name !== clean) { const p: BatchItemPatch = { kind: 'light', id, before: { name: l.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
-  const t = state.texts.find((x) => x.id === id);
-  if (t && t.name !== clean) { const p: BatchItemPatch = { kind: 'text', id, before: { name: t.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
-  const s = state.splines.find((x) => x.id === id);
-  if (s && s.name !== clean) { const p: BatchItemPatch = { kind: 'spline', id, before: { name: s.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const clean = name.trim(); if (!clean) return null;
+  const o = state.objects.find((x) => x.id === id); if (o && o.name !== clean) { const p: BatchItemPatch = { kind: 'object', id, before: { name: o.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const l = state.lights.find((x) => x.id === id); if (l && l.name !== clean) { const p: BatchItemPatch = { kind: 'light', id, before: { name: l.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const t = state.texts.find((x) => x.id === id); if (t && t.name !== clean) { const p: BatchItemPatch = { kind: 'text', id, before: { name: t.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const sp = state.splines.find((x) => x.id === id); if (sp && sp.name !== clean) { const p: BatchItemPatch = { kind: 'spline', id, before: { name: sp.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
+  const sc = state.scatters.find((x) => x.id === id); if (sc && sc.name !== clean) { const p: BatchItemPatch = { kind: 'scatter', id, before: { name: sc.name }, after: { name: clean } }; return { command: { type: 'batch-update', patches: [p] }, nextState: applyBatchItemPatches(state, [p], 'after') }; }
   return null;
 }

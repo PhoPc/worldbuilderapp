@@ -39,8 +39,10 @@ export function ShadowMapSync() {
         state.objects !== prev.objects ||
         state.lights !== prev.lights ||
         state.splines !== prev.splines ||
+        state.scatters !== prev.scatters ||
         state.groups !== prev.groups ||
-        state.environment !== prev.environment
+        state.environment !== prev.environment ||
+        state.isDraggingTransform !== prev.isDraggingTransform
       ) {
         scheduleShadowUpdate(state.lights);
       }

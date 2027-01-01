@@ -19,15 +19,11 @@ import {
 } from '../primitives/terrainMorphEngine';
 import { bakeTerrainPaintTexture } from '../primitives/terrainPaintEngine';
 import { buildText3dTexture } from '../scene/text3dCanvas';
-import { buildSplineGeometry } from '../splines/splineMeshEngine';
+import { appendScattersToExportScene } from '../scatter/scatterExportHelper';
+import { buildFinalSplineGeometry } from '../primitives/splineCsgEngine';
 import { get3dTexture } from '../textures/texture3dRegistry';
 import type {
-  CustomAsset3d,
-  EnvironmentLightingState,
-  SceneLight3d,
-  SceneObject3d,
-  SceneSpline3d,
-  SceneText3d,
+  CustomAsset3d, EnvironmentLightingState, SceneLight3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d,
 } from '../types';
 
 const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
@@ -36,6 +32,7 @@ async function buildCleanExportScene(
   objects: readonly SceneObject3d[],
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
+  scatters: readonly SceneScatter3d[] = [],
 ): Promise<{
   scene: THREE.Scene;
   tempGeometries: THREE.BufferGeometry[];
@@ -170,7 +167,7 @@ async function buildCleanExportScene(
   }
 
   for (const sp of splines) {
-    const geo = buildSplineGeometry(sp, terrains);
+    const geo = buildFinalSplineGeometry(sp, terrains, cutouts);
     const tex = get3dTexture(sp.textureId);
     const mat = new THREE.MeshStandardMaterial({
       map: tex,
@@ -186,6 +183,7 @@ async function buildCleanExportScene(
     tempMaterials.push(mat);
     scene.add(mesh);
   }
+  if (scatters.length > 0) appendScattersToExportScene(scene, scatters, tempGeometries, tempMaterials);
 
   return { scene, tempGeometries, tempMaterials, tempTextures };
 }
@@ -194,8 +192,9 @@ export async function exportSceneToGlb(
   objects: readonly SceneObject3d[],
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
+  scatters: readonly SceneScatter3d[] = [],
 ): Promise<Blob> {
-  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts, splines);
+  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts, splines, scatters);
   const exporter = new GLTFExporter();
 
   try {
@@ -219,6 +218,7 @@ export function buildSceneLayoutJson(
   environment?: EnvironmentLightingState,
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
+  scatters: readonly SceneScatter3d[] = [],
 ): string {
   const payload = {
     schemaVersion: 1,
@@ -231,6 +231,7 @@ export function buildSceneLayoutJson(
     lights,
     texts,
     splines,
+    scatters,
     customAssets: customAssets.map((asset) => ({
       id: asset.id,
       name: asset.name,

@@ -1,4 +1,4 @@
-export type TransformTool = 'select' | 'move' | 'rotate' | 'scale' | 'morph' | 'spline';
+export type TransformTool = 'select' | 'move' | 'rotate' | 'scale' | 'morph' | 'spline' | 'scatter';
 
 export type EditorCameraMode = 'perspective' | 'orthographic' | 'free';
 
@@ -10,7 +10,7 @@ export type PrimitiveKind = 'cube' | 'cylinder' | 'sphere' | 'prism' | 'floor' |
 
 export type SceneObjectKind = PrimitiveKind | 'custom';
 
-export type SceneItemKind = 'object' | 'light' | 'text' | 'spline';
+export type SceneItemKind = 'object' | 'light' | 'text' | 'spline' | 'scatter';
 
 export type CsgOperation = 'none' | 'subtract';
 
@@ -192,3 +192,12 @@ export interface TextureAsset3d {
 export type CameraRequest =
   | { id: number; kind: 'preset'; preset: CameraViewPreset }
   | { id: number; kind: 'focus'; target: Vec3; radius: number };
+
+export type {
+  ScatterBrushMode,
+  ScatterBrushState,
+  ScatterInstance3d,
+  ScatterPresetKind,
+  ScatterSourceType,
+  SceneScatter3d,
+} from './scatter/scatterTypes';

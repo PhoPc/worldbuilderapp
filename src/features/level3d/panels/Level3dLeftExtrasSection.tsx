@@ -1,4 +1,4 @@
-import { BrickWall, DoorOpen, Fence, Route, SquareDashed } from 'lucide-react';
+import { BrickWall, DoorOpen, Fence, Route, SquareDashed, Trees } from 'lucide-react';
 import { useTranslation } from '../../../shared/i18n';
 import { LEVEL3D_DND_MIME } from '../scene/viewportDropHelper';
 import { useLevel3dStore } from '../store/useLevel3dStore';
@@ -18,6 +18,7 @@ export function Level3dLeftExtrasSection() {
   const splineDrawMode = useLevel3dStore((s) => s.splineDrawMode);
   const addCutout = useLevel3dStore((s) => s.addCutout);
   const startSplineTool = useLevel3dStore((s) => s.startSplineTool);
+  const startScatterTool = useLevel3dStore((s) => s.startScatterTool);
 
   const cutouts: ReadonlyArray<{ preset: CutoutPresetKind; label: string; sizeHint: string; icon: typeof DoorOpen }> = [
     { preset: 'door', label: t('csg.doorCutout'), sizeHint: '1.2×2.3m', icon: DoorOpen },
@@ -76,6 +77,23 @@ export function Level3dLeftExtrasSection() {
             );
           })}
         </div>
+      </section>
+
+      <section className="space-y-1.5 border-t border-border pt-2.5">
+        <h3 className="wb-section-title">{t('scatter.toolSection')}</h3>
+        <button
+          type="button"
+          onClick={startScatterTool}
+          title={t('scatter.toolHint')}
+          className={`flex h-8 w-full items-center justify-center gap-2 rounded-[4px] border px-2 text-[11px] font-medium ${
+            activeTool === 'scatter'
+              ? 'border-accent bg-accent-soft text-foreground'
+              : 'border-border bg-surface text-muted hover:border-border-strong hover:bg-hover hover:text-foreground'
+          }`}
+        >
+          <Trees className={`h-4 w-4 ${activeTool === 'scatter' ? 'text-accent' : 'text-foreground'}`} />
+          <span>{t('scatter.brushBtn')}</span>
+        </button>
       </section>
     </>
   );
