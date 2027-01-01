@@ -83,7 +83,11 @@ export const SceneLightNode = memo(function SceneLightNode({
     return edges;
   }, [light.angleDeg]);
 
-  const bulbMat = useMemo(() => new THREE.MeshBasicMaterial({ color: light.color }), [light.color]);
+  const bulbMat = useMemo(() => {
+    const c = new THREE.Color(light.color);
+    if (light.intensity > 0) c.multiplyScalar(1.55);
+    return new THREE.MeshBasicMaterial({ color: c, toneMapped: false });
+  }, [light.color, light.intensity]);
   const ringMat = useMemo(() => new THREE.MeshBasicMaterial({ color: accentColor, side: THREE.DoubleSide }), [accentColor]);
   const coneMat = useMemo(
     () => new THREE.LineBasicMaterial({ color: isSelected ? accentColor : light.color }),
@@ -134,6 +138,7 @@ export const SceneLightNode = memo(function SceneLightNode({
     } else if (pointRef.current) {
       pointRef.current.intensity = nextIntensity;
     }
+    bulbMat.color.set(light.color).multiplyScalar(Math.max(0.2, 1.55 * mult));
   });
 
   const rx = THREE.MathUtils.degToRad(light.rotation.x);

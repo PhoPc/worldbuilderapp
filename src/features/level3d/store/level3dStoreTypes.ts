@@ -1,10 +1,10 @@
 import type { Prefab3d } from '../prefabs/prefabStorage';
 import type {
   CameraMode, CameraRequest, CameraViewPreset, CsgOperation, CustomAsset3d, CutoutPresetKind,
-  EditorCameraMode, EnvironmentLightingState, FontAsset3d, Level3dGroup, LightKind, MarkerDrawMode, MinimapTag,
+  EditorCameraMode, EnvironmentLightingState, FontAsset3d, IsoPitchDeg, Level3dGroup, LightKind, MarkerDrawMode, MinimapTag,
   PrimitiveKind, ScatterBrushState, ScatterInstance3d, SceneLight3d, SceneMarker3d, SceneObject3d, SceneScatter3d,
   SceneSpline3d, SceneText3d, SpawnRole, SplineMode, TerrainBrushState, TerrainPaintBrushState, TerrainToolTab,
-  TextureAsset3d, TransformTool, Vec3,
+  TextureAsset3d, TransformTool, Vec3, WalkCameraMode,
 } from '../types';
 import type { BatchItemPatch } from './level3dHistory';
 
@@ -72,6 +72,10 @@ export interface Level3dState {
   cameraMode: CameraMode;
   previousEditorCameraMode: EditorCameraMode;
   walkSpawnPoint: Vec3 | null;
+  walkCameraMode: WalkCameraMode;
+  walkCrouching: boolean;
+  walkShowMarkers: boolean;
+  walkIsoPitchDeg: IsoPitchDeg;
   gridVisible: boolean;
   cameraRequest: CameraRequest | null;
   isExport3dModalOpen: boolean;
@@ -92,6 +96,11 @@ export interface Level3dState {
   toggleCameraMode: () => void;
   enterWalkMode: (spawnPoint: Vec3) => void;
   exitWalkMode: () => void;
+  setWalkCameraMode: (mode: WalkCameraMode) => void;
+  cycleWalkCameraMode: () => void;
+  setWalkCrouching: (crouching: boolean) => void;
+  toggleWalkShowMarkers: () => void;
+  setWalkIsoPitchDeg: (deg: IsoPitchDeg) => void;
   toggleGrid: () => void;
   selectObject: (id: string | null) => void;
   selectLight: (id: string | null) => void;

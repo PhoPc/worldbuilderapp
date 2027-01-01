@@ -7,6 +7,16 @@ export const DEFAULT_ENVIRONMENT_LIGHTING: EnvironmentLightingState = {
   sunElevationDeg: 58,
   useManualElevation: false,
   shadowsEnabled: true,
+  fogMode: 'none',
+  fogColor: '#cbd5e1',
+  fogNear: 10,
+  fogFar: 80,
+  fogDensity: 0.02,
+  exposure: 1.0,
+  bloomEnabled: false,
+  bloomStrength: 0.35,
+  bloomThreshold: 0.85,
+  bloomRadius: 0.4,
 };
 
 export interface ComputedEnvironment {

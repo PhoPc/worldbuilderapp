@@ -49,7 +49,7 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     scatterBrush: { ...DEFAULT_SCATTER_BRUSH }, splineDrawMode: 'road', splineDraftPoints: [], isDraggingTransform: false, isTerrainBrushActive: false,
     fonts: getBuiltIn3dFonts(), fontRevision: 0, terrainToolTab: 'sculpt', terrainBrush: { ...DEFAULT_TERRAIN_BRUSH }, terrainPaintBrush: { ...DEFAULT_TERRAIN_PAINT_BRUSH },
     environment: { ...DEFAULT_ENVIRONMENT_LIGHTING }, textures: getBuiltIn3dTextures(), customAssets: [], activeTool: 'move',
-    snapEnabled: true, stepScale: 0.5, cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, gridVisible: true,
+    snapEnabled: true, stepScale: 0.5, cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, walkCameraMode: 'fps', walkCrouching: false, walkShowMarkers: false, walkIsoPitchDeg: 35, gridVisible: true,
     cameraRequest: null, isExport3dModalOpen: false, isExportMinimapModalOpen: false, canUndo: false, canRedo: false,
 
     initNewProject: (projectName, id) => {
@@ -60,7 +60,7 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
         scatterBrush: { ...DEFAULT_SCATTER_BRUSH }, splineDrawMode: 'road', splineDraftPoints: [], isDraggingTransform: false, isTerrainBrushActive: false,
         fonts: getBuiltIn3dFonts(), fontRevision: s.fontRevision + 1, terrainToolTab: 'sculpt', terrainBrush: { ...DEFAULT_TERRAIN_BRUSH }, terrainPaintBrush: { ...DEFAULT_TERRAIN_PAINT_BRUSH },
         environment: { ...DEFAULT_ENVIRONMENT_LIGHTING }, textures: getBuiltIn3dTextures(), customAssets: [], activeTool: 'move', snapEnabled: true, stepScale: 0.5,
-        cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, gridVisible: true, isExport3dModalOpen: false, isExportMinimapModalOpen: false,
+        cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, walkCameraMode: 'fps', walkCrouching: false, walkShowMarkers: false, walkIsoPitchDeg: 35, gridVisible: true, isExport3dModalOpen: false, isExportMinimapModalOpen: false,
         cameraRequest: { id: ++requestNonce, kind: 'preset', preset: 'iso' }, canUndo: false, canRedo: false,
       }));
     },
@@ -72,7 +72,7 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
         groups: cloneLevel3dGroups(snapshot.groups ?? []), ...EMPTY_SEL, splineDraftPoints: [], markerDraftPoints: [], patrolPreviewMarkerId: null, rulerPoints: [], rulerHoverPoint: null, isDraggingTransform: false, isTerrainBrushActive: false,
         fonts: snapshot.fonts ?? getBuiltIn3dFonts(), fontRevision: s.fontRevision + 1, environment: { ...DEFAULT_ENVIRONMENT_LIGHTING, ...snapshot.environment },
         textures: snapshot.textures, customAssets: snapshot.customAssets, snapEnabled: snapshot.snapEnabled, stepScale: snapshot.stepScale, gridVisible: snapshot.gridVisible,
-        cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, isExport3dModalOpen: false, isExportMinimapModalOpen: false,
+        cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, walkCameraMode: 'fps', walkCrouching: false, walkShowMarkers: false, walkIsoPitchDeg: 35, isExport3dModalOpen: false, isExportMinimapModalOpen: false,
         cameraRequest: { id: ++requestNonce, kind: 'preset', preset: 'iso' }, canUndo: false, canRedo: false,
       }));
     },
@@ -90,8 +90,13 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     setStepScale: (v) => set({ stepScale: Math.max(0.05, Math.min(100, round3d(safeNumber3d(v, 0.5)))), isDirty: true }),
     setCameraMode: (mode) => set({ cameraMode: mode, previousEditorCameraMode: mode }),
     toggleCameraMode: () => set((s) => { const next: EditorCameraMode = s.cameraMode === 'perspective' ? 'orthographic' : 'perspective'; return { cameraMode: next, previousEditorCameraMode: next }; }),
-    enterWalkMode: (spawnPoint) => set((s) => ({ previousEditorCameraMode: s.cameraMode === 'walk' ? s.previousEditorCameraMode : s.cameraMode, cameraMode: 'walk', walkSpawnPoint: cloneVec3(spawnPoint), activeTool: s.activeTool === 'ruler' || s.activeTool === 'marker' ? 'select' : s.activeTool, splineDraftPoints: [], markerDraftPoints: [], rulerPoints: [], rulerHoverPoint: null, patrolPreviewMarkerId: null, selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDraggingTransform: false, isTerrainBrushActive: false })),
-    exitWalkMode: () => set((s) => ({ cameraMode: s.previousEditorCameraMode, walkSpawnPoint: null })),
+    enterWalkMode: (spawnPoint) => set((s) => ({ previousEditorCameraMode: s.cameraMode === 'walk' ? s.previousEditorCameraMode : s.cameraMode, cameraMode: 'walk', walkSpawnPoint: cloneVec3(spawnPoint), walkCrouching: false, activeTool: s.activeTool === 'ruler' || s.activeTool === 'marker' ? 'select' : s.activeTool, splineDraftPoints: [], markerDraftPoints: [], rulerPoints: [], rulerHoverPoint: null, patrolPreviewMarkerId: null, selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDraggingTransform: false, isTerrainBrushActive: false })),
+    exitWalkMode: () => set((s) => ({ cameraMode: s.previousEditorCameraMode, walkSpawnPoint: null, walkCrouching: false })),
+    setWalkCameraMode: (walkCameraMode) => set({ walkCameraMode }),
+    cycleWalkCameraMode: () => set((s) => ({ walkCameraMode: s.walkCameraMode === 'fps' ? 'tps' : s.walkCameraMode === 'tps' ? 'iso' : 'fps' })),
+    setWalkCrouching: (walkCrouching) => set({ walkCrouching }),
+    toggleWalkShowMarkers: () => set((s) => ({ walkShowMarkers: !s.walkShowMarkers })),
+    setWalkIsoPitchDeg: (walkIsoPitchDeg) => set({ walkIsoPitchDeg }),
     toggleGrid: () => set((s) => ({ gridVisible: !s.gridVisible, isDirty: true })),
     selectObject: selectSingle, selectLight: selectSingle, selectText: selectSingle, selectSpline: selectSingle, selectScatter: selectSingle, selectMarker: selectSingle,
     selectSplinePoint: (splineId, pointIndex) => set((s) => ({ ...syncPrimarySelection([splineId], s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: pointIndex, selectedMarkerPointIndex: null })),

@@ -121,8 +121,10 @@ export function SceneRig({
         return;
       }
 
-      if (cameraMode === 'perspective') {
-        if (prevMode === 'free' || prevMode === 'walk') {
+      if (prevMode === 'walk') {
+        if (orbit) { orbit.target.copy(savedTargetRef.current); orbit.update(); }
+      } else if (cameraMode === 'perspective') {
+        if (prevMode === 'free') {
           camera.position.copy(prevCam.position);
           camera.quaternion.copy(prevCam.quaternion);
           camera.up.set(0, 1, 0);
@@ -140,7 +142,7 @@ export function SceneRig({
           if (orbit) { orbit.target.copy(validTarget); orbit.update(); }
         }
       } else if (cameraMode === 'orthographic') {
-        if (prevMode === 'free' || prevMode === 'walk') {
+        if (prevMode === 'free') {
           savedTargetRef.current.copy(computeForwardTarget(prevCam, objectMapRef.current, currentObjects));
         }
         const target = savedTargetRef.current.clone();
@@ -254,7 +256,7 @@ export function SceneRig({
     <>
       <ShadowMapSync />
       <color attach="background" args={[envComputed.skyColor]} />
-      <PerspectiveCamera makeDefault={cameraMode !== 'orthographic'} fov={cameraMode === 'walk' ? 68 : 48} near={0.25} far={1500} position={[12, 10, 12]} />
+      <PerspectiveCamera makeDefault={cameraMode === 'perspective' || cameraMode === 'free'} fov={48} near={0.25} far={1500} position={[12, 10, 12]} />
       <OrthographicCamera makeDefault={cameraMode === 'orthographic'} near={-2000} far={4000} zoom={34} position={[0, 80, 0.001]} />
 
       {isOrbitMode && (

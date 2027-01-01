@@ -3,6 +3,7 @@ import { Moon, Sun, Sunrise } from 'lucide-react';
 import { useTranslation } from '../../../shared/i18n';
 import { formatTimeOfDay } from '../scene/environmentMath';
 import { useLevel3dStore } from '../store/useLevel3dStore';
+import { Level3dAtmosphereSection } from './Level3dAtmosphereSection';
 
 export const Level3dEnvironmentPanel = memo(function Level3dEnvironmentPanel() {
   const { t } = useTranslation();
@@ -128,6 +129,8 @@ export const Level3dEnvironmentPanel = memo(function Level3dEnvironmentPanel() {
           onChange={(event) => setEnvironment({ shadowsEnabled: event.target.checked }, true)}
         />
       </label>
+
+      <Level3dAtmosphereSection />
     </section>
   );
 });

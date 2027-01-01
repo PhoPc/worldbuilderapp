@@ -22,6 +22,7 @@ import {
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import { CamRotationGizmo, type CamRotationGizmoHandle } from './CamRotationGizmo';
 import { FreeCameraController } from './FreeCameraController';
+import { SceneAtmosphere } from './SceneAtmosphere';
 import { SceneLightNode } from './SceneLightNode';
 import { SceneObjectMesh } from './SceneObjectMesh';
 import { SceneRig, type GroundRaycastHandle, type ScenePalette } from './SceneRig';
@@ -72,6 +73,7 @@ export function Level3dViewport() {
   const scatterBrushRadius = useLevel3dStore((s) => s.scatterBrush.radius);
   const isDraggingTransform = useLevel3dStore((s) => s.isDraggingTransform);
   const cameraMode = useLevel3dStore((s) => s.cameraMode);
+  const walkShowMarkers = useLevel3dStore((s) => s.walkShowMarkers);
   const snapEnabled = useLevel3dStore((s) => s.snapEnabled);
   const stepScale = useLevel3dStore((s) => s.stepScale);
   const toggleSelectItem = useLevel3dStore((s) => s.toggleSelectItem);
@@ -177,7 +179,7 @@ export function Level3dViewport() {
   }, [enterWalkMode, isDraggingPegman]);
 
   const isWalk = cameraMode === 'walk';
-  const disableMarkerRaycast = activeTool === 'marker' || activeTool === 'ruler' || activeTool === 'scatter';
+  const disableMarkerRaycast = isWalk || activeTool === 'marker' || activeTool === 'ruler' || activeTool === 'scatter';
   const activeName = useMemo(() => (selectedId ? findSceneItemById(selectedId, objects, lights, texts, splines, scatters, markers)?.item.name ?? null : null), [lights, markers, objects, scatters, selectedId, splines, texts]);
   const splineModeLabel = splineDrawMode === 'road' ? t('spline.modeRoad') : splineDrawMode === 'wall' ? t('spline.modeWall') : t('spline.modeFence');
   const markerModeLabel = markerDrawMode === 'cover' ? t('markers.coverLine') : t('markers.patrolPath');
@@ -204,6 +206,7 @@ export function Level3dViewport() {
         className="h-full w-full"
       >
         <SceneRig palette={palette} orbitRef={orbitRef} raycastRef={raycastRef} objectMapRef={objectMapRef} pegmanHoverPoint={pegmanHoverPoint} onCameraBasisChange={handleCameraBasisChange} />
+        <SceneAtmosphere />
         <FreeCameraController enabled={cameraMode === 'free'} onCameraBasisChange={handleCameraBasisChange} />
         <WalkModeController enabled={isWalk} objectMapRef={objectMapRef} />
 
@@ -221,7 +224,7 @@ export function Level3dViewport() {
           <SceneTextNode key={item.id} item={item} isSelected={!isWalk && selectedIdSet.has(item.id)} isWalkMode={isWalk} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} />
         ))}
         {visibleMarkers.map((mk) => (
-          <SceneMarkerNode key={mk.id} marker={mk} isSelected={!isWalk && selectedIdSet.has(mk.id)} isLocked={isItemEffectivelyLocked(mk, groups)} isWalkMode={isWalk} isPreviewing={patrolPreviewMarkerId === mk.id} disableRaycast={disableMarkerRaycast} selectedPointIndex={selectedIds.length === 1 && selectedId === mk.id ? selectedMarkerPointIndex : null} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} onSelectPoint={handleSelectMarkerPoint} />
+          <SceneMarkerNode key={mk.id} marker={mk} isSelected={!isWalk && selectedIdSet.has(mk.id)} isLocked={isItemEffectivelyLocked(mk, groups)} isWalkMode={isWalk && !walkShowMarkers} isPreviewing={patrolPreviewMarkerId === mk.id} disableRaycast={disableMarkerRaycast} selectedPointIndex={selectedIds.length === 1 && selectedId === mk.id ? selectedMarkerPointIndex : null} accentColor={palette.accent} registerSceneNode={registerSceneNode} onSelect={handleViewportSelect} onSelectPoint={handleSelectMarkerPoint} />
         ))}
         <SplineToolController raycastRef={raycastRef} />
         <MarkerToolController raycastRef={raycastRef} />

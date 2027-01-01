@@ -174,12 +174,24 @@ export interface SceneText3d {
   groupId?: string | null;
 }
 
+export type FogMode = 'none' | 'linear' | 'exp2';
+
 export interface EnvironmentLightingState {
   timeOfDay: number;
   sunAzimuthDeg: number;
   sunElevationDeg: number;
   useManualElevation: boolean;
   shadowsEnabled: boolean;
+  fogMode?: FogMode;
+  fogColor?: string;
+  fogNear?: number;
+  fogFar?: number;
+  fogDensity?: number;
+  exposure?: number;
+  bloomEnabled?: boolean;
+  bloomStrength?: number;
+  bloomThreshold?: number;
+  bloomRadius?: number;
 }
 
 export interface TextureAsset3d {
@@ -215,3 +227,5 @@ export type {
   SpawnRole,
   TriggerMarker3d,
 } from './markers/markerTypes';
+
+export type { IsoPitchDeg, WalkCameraMode } from './walk/walkTypes';

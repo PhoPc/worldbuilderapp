@@ -47,6 +47,8 @@ export function ShadowMapSync() {
         state.scatters !== prev.scatters ||
         state.groups !== prev.groups ||
         state.environment !== prev.environment ||
+        state.cameraMode !== prev.cameraMode ||
+        state.walkCameraMode !== prev.walkCameraMode ||
         dragChangedForShadow
       ) {
         scheduleShadowUpdate(state.lights);
