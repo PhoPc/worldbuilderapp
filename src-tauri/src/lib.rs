@@ -1,7 +1,50 @@
 use std::fs::{self, File};
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use tauri::ipc::{InvokeBody, Request, Response};
+
+struct StartupProjectPath(Mutex<Option<String>>);
+
+fn clean_windows_verbatim_path(path: &Path) -> String {
+    let raw = path.to_string_lossy();
+    if let Some(unc) = raw.strip_prefix(r"\\?\UNC\") {
+        return format!(r"\\{unc}");
+    }
+    raw.strip_prefix(r"\\?\").unwrap_or(&raw).to_string()
+}
+
+fn is_project_extension(path: &Path) -> bool {
+    let ext = path
+        .extension()
+        .and_then(|value| value.to_str())
+        .map(|value| value.to_ascii_lowercase())
+        .unwrap_or_default();
+    ext == "wb2d" || ext == "wb3d"
+}
+
+fn extract_startup_project_path() -> Option<String> {
+    for arg in std::env::args().skip(1) {
+        let trimmed = arg.trim();
+        if trimmed.is_empty() || trimmed.starts_with('-') {
+            continue;
+        }
+        let candidate = PathBuf::from(trimmed);
+        let resolved = fs::canonicalize(&candidate).unwrap_or_else(|_| {
+            if candidate.is_absolute() {
+                candidate
+            } else {
+                std::env::current_dir()
+                    .map(|cwd| cwd.join(&candidate))
+                    .unwrap_or(candidate)
+            }
+        });
+        if resolved.is_file() && is_project_extension(&resolved) {
+            return Some(clean_windows_verbatim_path(&resolved));
+        }
+    }
+    None
+}
 
 const MAX_FILE_BYTES: u64 = 250 * 1024 * 1024;
 const ALLOWED_EXTENSIONS: &[&str] = &[
@@ -105,14 +148,22 @@ fn write_validated_file(request: Request<'_>) -> Result<u64, String> {
     Ok(len)
 }
 
+#[tauri::command]
+fn take_startup_project_path(state: tauri::State<'_, StartupProjectPath>) -> Option<String> {
+    state.0.lock().ok().and_then(|mut slot| slot.take())
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let startup_path = extract_startup_project_path();
     tauri::Builder::default()
+        .manage(StartupProjectPath(Mutex::new(startup_path)))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
             read_validated_file,
-            write_validated_file
+            write_validated_file,
+            take_startup_project_path
         ])
         .run(tauri::generate_context!())
         .expect("error while running WorldBuilder Studio");

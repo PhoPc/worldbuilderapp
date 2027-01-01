@@ -17,6 +17,7 @@ import { deleteSavedProject, getAutoSaveDraft, type AutoSaveRecord } from '../sh
 import { useAppStore } from '../shared/store/useAppStore';
 import type { New2dMapPayload, ProjectType, RecentProject } from '../shared/types/app';
 import { backupMap2dDraftBeforeBridge, start3dProjectFromBridge } from './bridgeCoordinator';
+import { useStartupDesktopProject } from './startupFileLoader';
 import {
   isActiveProjectDirty,
   openProjectFromDisk,
@@ -28,6 +29,7 @@ import {
 
 export function App() {
   const { t } = useTranslation();
+  useStartupDesktopProject(t);
   const activeView = useAppStore((state) => state.activeView);
   const map2dName = useMap2dStore((state) => state.projectName);
   const map2dDirty = useMap2dStore((state) => state.isDirty);

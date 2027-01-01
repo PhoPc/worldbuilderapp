@@ -1,5 +1,6 @@
 import type { GroundRaycastHandle } from './SceneRig';
 import { loadPrefabs, type Prefab3d } from '../prefabs/prefabStorage';
+import { findStarterKitPrefabById } from '../prefabs/starterKitPrefabs';
 import type { CutoutPresetKind, LightKind, PrimitiveKind, Vec3 } from '../types';
 
 export const LEVEL3D_DND_MIME = 'application/x-wb-level3d-item';
@@ -72,7 +73,7 @@ export function handleViewportDrop(
     (plain.startsWith('wb3d-prefab:') ? plain.slice('wb3d-prefab:'.length) : '');
   if (prefabId) {
     event.preventDefault();
-    const prefab = loadPrefabs().find((entry) => entry.id === prefabId);
+    const prefab = loadPrefabs().find((entry) => entry.id === prefabId) ?? findStarterKitPrefabById(prefabId);
     if (!prefab) return;
     const { missingAssets } = spawnPrefab(prefab, computePos());
     if (missingAssets.length > 0) {

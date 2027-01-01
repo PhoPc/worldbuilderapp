@@ -22,6 +22,8 @@ export interface DesktopAPI {
   onWindowCloseRequested: (callback: () => void) => () => void;
   isWindowMaximized: () => Promise<boolean>;
   pickDirectory: () => Promise<string | null>;
+  takeStartupProjectPath: () => Promise<string | null>;
+  readFileAtPath: (filePath: string) => Promise<DesktopOpenFileResult>;
   openFile: (options: {
     extensions: string[];
     description: string;
@@ -91,6 +93,22 @@ const tauriDesktopApi: DesktopAPI = {
   async pickDirectory() {
     const picked = await open({ directory: true, multiple: false });
     return typeof picked === 'string' && picked.length > 0 ? picked : null;
+  },
+  async takeStartupProjectPath() {
+    try {
+      const result = await invoke<string | null>('take_startup_project_path');
+      return typeof result === 'string' && result.trim().length > 0 ? result : null;
+    } catch {
+      return null;
+    }
+  },
+  async readFileAtPath(filePath) {
+    const data = await invoke<ArrayBuffer>('read_validated_file', { path: filePath });
+    return {
+      filePath,
+      fileName: extractFileName(filePath),
+      data,
+    };
   },
   async openFile({ extensions, description }) {
     const selected = await open({

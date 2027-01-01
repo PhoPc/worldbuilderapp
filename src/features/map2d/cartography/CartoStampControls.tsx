@@ -150,25 +150,54 @@ export function CartoStampControls() {
         </>
       )}
 
-      <div className="grid grid-cols-2 gap-1.5">
-        <label className="flex items-center justify-between gap-1 rounded-[4px] border border-border bg-input px-1.5 py-1">
-          <span className="truncate text-[10px] text-muted">{t('carto.inkColor')}</span>
-          <input
-            type="color"
-            value={s.primaryColor}
-            onChange={(e) => update({ primaryColor: e.target.value })}
-            className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
-          />
-        </label>
-        <label className="flex items-center justify-between gap-1 rounded-[4px] border border-border bg-input px-1.5 py-1">
-          <span className="truncate text-[10px] text-muted">{t('carto.accentColor')}</span>
-          <input
-            type="color"
-            value={s.accentColor}
-            onChange={(e) => update({ accentColor: e.target.value })}
-            className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
-          />
-        </label>
+      <div className="space-y-1.5">
+        <div className="grid grid-cols-2 gap-1.5">
+          <label className="flex items-center justify-between gap-1 rounded-[4px] border border-border bg-input px-1.5 py-1">
+            <span className="truncate text-[10px] text-muted">{t('carto.inkColor')}</span>
+            <input
+              type="color"
+              value={s.primaryColor}
+              onChange={(e) => update({ primaryColor: e.target.value })}
+              className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+            />
+          </label>
+          <label className="flex items-center justify-between gap-1 rounded-[4px] border border-border bg-input px-1.5 py-1">
+            <span className="truncate text-[10px] text-muted">{t('carto.accentColor')}</span>
+            <input
+              type="color"
+              value={s.accentColor}
+              onChange={(e) => update({ accentColor: e.target.value })}
+              className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+            />
+          </label>
+        </div>
+
+        <div className="grid grid-cols-3 gap-1">
+          {([
+            { id: 'dark', hex: '#1e293b', label: t('carto.quickInkDark') },
+            { id: 'light', hex: '#f1f5f9', label: t('carto.quickInkLight') },
+            { id: 'amber', hex: '#d97706', label: t('carto.quickInkAmber') },
+          ] as const).map((swatch) => {
+            const active = s.primaryColor.toLowerCase() === swatch.hex;
+            return (
+              <button
+                key={swatch.id}
+                type="button"
+                data-testid={`carto-ink-${swatch.id}`}
+                onClick={() => update({ primaryColor: swatch.hex })}
+                className={`flex h-6 items-center justify-center gap-1 rounded-[4px] border bg-input px-1 text-[10px] text-foreground transition-colors hover:bg-hover ${
+                  active ? 'border-accent ring-1 ring-accent' : 'border-border'
+                }`}
+              >
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-[2px] border border-border-strong"
+                  style={{ backgroundColor: swatch.hex }}
+                />
+                <span className="truncate">{swatch.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       <p className="text-[10px] text-subtle">{t('carto.stampHint')}</p>

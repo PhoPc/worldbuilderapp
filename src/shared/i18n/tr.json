@@ -766,5 +766,27 @@
   "carto.scaleWidthPx": "Genişlik (px)",
   "carto.scaleDivisions": "Bölme",
   "carto.scaleLabel": "Ölçek Etiketi",
-  "carto.stampHint": "Basmak için tuvale tıkla • Çıkmak için Esc"
+  "carto.stampHint": "Basmak için tuvale tıkla • Çıkmak için Esc",
+  "carto.quickInkDark": "Koyu",
+  "carto.quickInkLight": "Açık",
+  "carto.quickInkAmber": "Amber",
+
+  "starterKit.tabTitle": "Başlangıç Kiti",
+  "starterKit.myPrefabsTab": "Prefablarım",
+  "starterKit.stairs": "Merdiven",
+  "starterKit.ramp": "Rampa",
+  "starterKit.archway": "Kemerli Geçit",
+  "starterKit.barricade": "Siper Bariyeri",
+  "starterKit.crate": "Sandık",
+  "starterKit.barrel": "Varil",
+  "starterKit.table": "Masa",
+  "starterKit.streetLamp": "Sokak Lambası",
+
+  "updates.checkButton": "Güncellemeleri Kontrol Et",
+  "updates.checking": "Kontrol ediliyor...",
+  "updates.upToDate": "Güncelsiniz (v{version}).",
+  "updates.available": "Yeni sürüm v{version} mevcut!",
+  "updates.openDownload": "İndirme Sayfasını Aç",
+  "updates.unavailable": "Çevrimdışı veya şu an kontrol edilemedi.",
+  "updates.releasesPage": "Sürümler"
 }

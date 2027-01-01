@@ -766,5 +766,27 @@
   "carto.scaleWidthPx": "Width (px)",
   "carto.scaleDivisions": "Divisions",
   "carto.scaleLabel": "Scale Label",
-  "carto.stampHint": "Click on canvas to stamp • Esc to exit"
+  "carto.stampHint": "Click on canvas to stamp • Esc to exit",
+  "carto.quickInkDark": "Dark",
+  "carto.quickInkLight": "Light",
+  "carto.quickInkAmber": "Amber",
+
+  "starterKit.tabTitle": "Starter Kit",
+  "starterKit.myPrefabsTab": "My Prefabs",
+  "starterKit.stairs": "Stairs",
+  "starterKit.ramp": "Ramp",
+  "starterKit.archway": "Archway",
+  "starterKit.barricade": "Barricade",
+  "starterKit.crate": "Crate",
+  "starterKit.barrel": "Barrel",
+  "starterKit.table": "Table",
+  "starterKit.streetLamp": "Street Lamp",
+
+  "updates.checkButton": "Check for Updates",
+  "updates.checking": "Checking...",
+  "updates.upToDate": "You're up to date (v{version}).",
+  "updates.available": "New version v{version} available!",
+  "updates.openDownload": "Open Download Page",
+  "updates.unavailable": "Offline or unable to check right now.",
+  "updates.releasesPage": "Releases"
 }
