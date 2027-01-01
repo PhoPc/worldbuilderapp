@@ -5,9 +5,10 @@ import { applyMeshMorph } from '../primitives/meshMorphEngine';
 import { applyWorldSpaceUVs, clampScale3d, createPrimitiveGeometry, hasActiveMorph } from '../primitives/primitiveGeometry';
 import { createTerrainGeometry, DEFAULT_TERRAIN_RESOLUTION } from '../primitives/terrainMorphEngine';
 import { applyTerrainPaintShader, getOrCreateTerrainPaint, syncTerrainPaintFromDataUrl } from '../primitives/terrainPaintEngine';
+import { appendMarkersToMinimapScene, expandBoundsWithMarkers } from '../markers/markerMinimapHelper';
 import { appendScattersToMinimapScene, expandBoundsWithScatters } from '../scatter/scatterExportHelper';
 import { buildText3dTexture } from '../scene/text3dCanvas';
-import type { SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d } from '../types';
+import type { SceneMarker3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d } from '../types';
 import {
   build3dGridLines,
   computeSceneBounds3d,
@@ -68,6 +69,7 @@ export async function renderMinimapOutput(
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
   scatters: readonly SceneScatter3d[] = [],
+  markers: readonly SceneMarker3d[] = [],
 ): Promise<MinimapRenderResult> {
   const cutouts = objects.filter(isCsgCutout);
   const solidObjects = objects.filter((o) => !isCsgCutout(o));
@@ -75,12 +77,13 @@ export async function renderMinimapOutput(
   const box3 = computeSceneBounds3d(solidObjects, settings, texts);
   if (splines.length > 0 && settings.boundsMode !== 'custom') expandBoundsWithSplines(box3, splines);
   if (scatters.length > 0 && settings.boundsMode !== 'custom') expandBoundsWithScatters(box3, scatters);
+  if (settings.includeTacticalMarkers && markers.length > 0 && settings.boundsMode !== 'custom') expandBoundsWithMarkers(box3, markers);
   const bounds: MinimapBounds = { minX: box3.min.x, maxX: box3.max.x, minZ: box3.min.z, maxZ: box3.max.z };
   const isIso = settings.viewMode === 'isometric';
   const proj = createMinimapProjection(bounds, settings.resolution, settings.rotationDeg);
 
   if (!isIso && settings.format === 'svg' && settings.renderStyle !== 'shaded') {
-    const svgText = buildMinimapSvg(solidObjects, bounds, settings, proj, texts, splines, scatters);
+    const svgText = buildMinimapSvg(solidObjects, bounds, settings, proj, texts, splines, scatters, markers);
     const blob = new Blob([svgText], { type: 'image/svg+xml;charset=utf-8' });
     return { previewUrl: URL.createObjectURL(blob), blob, metadata: buildMetadata(bounds, settings, proj.widthPx, proj.heightPx, proj.pixelsPerMeter), byteSize: blob.size };
   }
@@ -188,6 +191,7 @@ export async function renderMinimapOutput(
 
     if (splines.length > 0) appendSplinesToMinimapScene(scene, splines, terrains, cutouts, settings, activeClipPlanes, tempGeos, tempMats);
     if (scatters.length > 0) appendScattersToMinimapScene(scene, scatters, settings, activeClipPlanes, tempGeos, tempMats);
+    if (settings.includeTacticalMarkers && markers.length > 0) appendMarkersToMinimapScene(scene, markers, settings, tempGeos, tempMats);
 
     if (isIso && settings.showGrid) {
       const g = build3dGridLines(bounds, settings.gridSpacing, settings.renderStyle === 'mask');

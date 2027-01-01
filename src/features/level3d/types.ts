@@ -1,4 +1,4 @@
-export type TransformTool = 'select' | 'move' | 'rotate' | 'scale' | 'morph' | 'spline' | 'scatter';
+export type TransformTool = 'select' | 'move' | 'rotate' | 'scale' | 'morph' | 'spline' | 'scatter' | 'marker' | 'ruler';
 
 export type EditorCameraMode = 'perspective' | 'orthographic' | 'free';
 
@@ -10,7 +10,7 @@ export type PrimitiveKind = 'cube' | 'cylinder' | 'sphere' | 'prism' | 'floor' |
 
 export type SceneObjectKind = PrimitiveKind | 'custom';
 
-export type SceneItemKind = 'object' | 'light' | 'text' | 'spline' | 'scatter';
+export type SceneItemKind = 'object' | 'light' | 'text' | 'spline' | 'scatter' | 'marker';
 
 export type CsgOperation = 'none' | 'subtract';
 
@@ -201,3 +201,17 @@ export type {
   ScatterSourceType,
   SceneScatter3d,
 } from './scatter/scatterTypes';
+
+export type {
+  CoverHeight,
+  CoverMarker3d,
+  CoverSide,
+  MarkerDrawMode,
+  MarkerKind,
+  PatrolMarker3d,
+  RulerMetrics,
+  SceneMarker3d,
+  SpawnMarker3d,
+  SpawnRole,
+  TriggerMarker3d,
+} from './markers/markerTypes';

@@ -1,8 +1,9 @@
 import { getCustomAssetMeta } from '../customAssets/customAssetRegistry';
 import { computeObjectBoundingRadius } from '../primitives/primitiveGeometry';
 import { computeSplineBoundingRadius, computeSplineCenter } from '../splines/splineMeshEngine';
+import { computeMarkerBoundingRadius, computeMarkerCenter } from '../markers/markerStoreHelpers';
 import type {
-  Level3dGroup, SceneItemKind, SceneLight3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d, Vec3,
+  Level3dGroup, SceneItemKind, SceneLight3d, SceneMarker3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d, Vec3,
 } from '../types';
 import { computeScatterBounds } from './level3dScatterHelpers';
 
@@ -17,7 +18,8 @@ export type SceneItemRef =
   | { kind: 'light'; item: SceneLight3d }
   | { kind: 'text'; item: SceneText3d }
   | { kind: 'spline'; item: SceneSpline3d }
-  | { kind: 'scatter'; item: SceneScatter3d };
+  | { kind: 'scatter'; item: SceneScatter3d }
+  | { kind: 'marker'; item: SceneMarker3d };
 
 export interface SelectionSyncFields {
   selectedIds: string[];
@@ -27,6 +29,7 @@ export interface SelectionSyncFields {
   selectedTextId: string | null;
   selectedSplineId: string | null;
   selectedScatterId: string | null;
+  selectedMarkerId: string | null;
 }
 
 export function cloneLevel3dGroup(group: Level3dGroup): Level3dGroup {
@@ -82,10 +85,14 @@ export function filterVisibleScatters(scatters: readonly SceneScatter3d[], group
   return scatters.filter((item) => !isItemEffectivelyHidden(item, groups));
 }
 
+export function filterVisibleMarkers(markers: readonly SceneMarker3d[], groups: readonly Level3dGroup[]): SceneMarker3d[] {
+  return markers.filter((item) => !isItemEffectivelyHidden(item, groups));
+}
+
 export function findItemKindById(
   id: string | null | undefined,
   objects: readonly SceneObject3d[], lights: readonly SceneLight3d[], texts: readonly SceneText3d[],
-  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [],
+  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [], markers: readonly SceneMarker3d[] = [],
 ): SceneItemKind | null {
   if (!id) return null;
   if (objects.some((item) => item.id === id)) return 'object';
@@ -93,13 +100,14 @@ export function findItemKindById(
   if (texts.some((item) => item.id === id)) return 'text';
   if (splines.some((item) => item.id === id)) return 'spline';
   if (scatters.some((item) => item.id === id)) return 'scatter';
+  if (markers.some((item) => item.id === id)) return 'marker';
   return null;
 }
 
 export function findSceneItemById(
   id: string | null | undefined,
   objects: readonly SceneObject3d[], lights: readonly SceneLight3d[], texts: readonly SceneText3d[],
-  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [],
+  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [], markers: readonly SceneMarker3d[] = [],
 ): SceneItemRef | null {
   if (!id) return null;
   const obj = objects.find((i) => i.id === id); if (obj) return { kind: 'object', item: obj };
@@ -107,6 +115,7 @@ export function findSceneItemById(
   const text = texts.find((i) => i.id === id); if (text) return { kind: 'text', item: text };
   const spline = splines.find((i) => i.id === id); if (spline) return { kind: 'spline', item: spline };
   const scatter = scatters.find((i) => i.id === id); if (scatter) return { kind: 'scatter', item: scatter };
+  const marker = markers.find((i) => i.id === id); if (marker) return { kind: 'marker', item: marker };
   return null;
 }
 
@@ -114,7 +123,7 @@ export function getGroupMemberIds(
   groupId: string,
   objects: readonly SceneObject3d[], lights: readonly SceneLight3d[], texts: readonly SceneText3d[],
   options?: { onlyVisible?: boolean; onlyUnlocked?: boolean; groups?: readonly Level3dGroup[] },
-  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [],
+  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [], markers: readonly SceneMarker3d[] = [],
 ): string[] {
   const groups = options?.groups ?? [];
   const check = (item: GroupableItemFlags): boolean => {
@@ -129,24 +138,25 @@ export function getGroupMemberIds(
   for (const t of texts) if (check(t)) ids.push(t.id);
   for (const sp of splines) if (check(sp)) ids.push(sp.id);
   for (const sc of scatters) if (check(sc)) ids.push(sc.id);
+  for (const m of markers) if (check(m)) ids.push(m.id);
   return ids;
 }
 
 export function syncPrimarySelection(
   rawIds: readonly string[],
   objects: readonly SceneObject3d[], lights: readonly SceneLight3d[], texts: readonly SceneText3d[],
-  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [],
+  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [], markers: readonly SceneMarker3d[] = [],
 ): SelectionSyncFields {
   const validIds: string[] = [];
   const seen = new Set<string>();
   for (const id of rawIds) {
     if (!id || seen.has(id)) continue;
-    if (!findItemKindById(id, objects, lights, texts, splines, scatters)) continue;
+    if (!findItemKindById(id, objects, lights, texts, splines, scatters, markers)) continue;
     seen.add(id);
     validIds.push(id);
   }
   const primaryId = validIds.length > 0 ? validIds[validIds.length - 1]! : null;
-  const primaryKind = findItemKindById(primaryId, objects, lights, texts, splines, scatters);
+  const primaryKind = findItemKindById(primaryId, objects, lights, texts, splines, scatters, markers);
   return {
     selectedIds: validIds,
     selectedId: primaryId,
@@ -155,13 +165,14 @@ export function syncPrimarySelection(
     selectedTextId: primaryKind === 'text' ? primaryId : null,
     selectedSplineId: primaryKind === 'spline' ? primaryId : null,
     selectedScatterId: primaryKind === 'scatter' ? primaryId : null,
+    selectedMarkerId: primaryKind === 'marker' ? primaryId : null,
   };
 }
 
 export function pruneEmptyGroups(
   groups: readonly Level3dGroup[],
   objects: readonly SceneObject3d[], lights: readonly SceneLight3d[], texts: readonly SceneText3d[],
-  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [],
+  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [], markers: readonly SceneMarker3d[] = [],
 ): Level3dGroup[] {
   const used = new Set<string>();
   for (const o of objects) if (o.groupId) used.add(o.groupId);
@@ -169,13 +180,14 @@ export function pruneEmptyGroups(
   for (const t of texts) if (t.groupId) used.add(t.groupId);
   for (const sp of splines) if (sp.groupId) used.add(sp.groupId);
   for (const sc of scatters) if (sc.groupId) used.add(sc.groupId);
+  for (const m of markers) if (m.groupId) used.add(m.groupId);
   return groups.filter((group) => used.has(group.id));
 }
 
 export function computeSelectionBounds(
   selectedIds: readonly string[],
   objects: readonly SceneObject3d[], lights: readonly SceneLight3d[], texts: readonly SceneText3d[],
-  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [],
+  splines: readonly SceneSpline3d[] = [], scatters: readonly SceneScatter3d[] = [], markers: readonly SceneMarker3d[] = [],
 ): { center: Vec3; radius: number } | null {
   let minX = Infinity; let minY = Infinity; let minZ = Infinity;
   let maxX = -Infinity; let maxY = -Infinity; let maxZ = -Infinity;
@@ -200,6 +212,10 @@ export function computeSelectionBounds(
     if (!idSet.has(sc.id)) continue;
     const b = computeScatterBounds(sc);
     if (b) expand(b.center, b.radius);
+  }
+  for (const m of markers) {
+    if (!idSet.has(m.id)) continue;
+    expand(computeMarkerCenter(m), computeMarkerBoundingRadius(m));
   }
 
   if (count === 0 || !Number.isFinite(minX)) return null;

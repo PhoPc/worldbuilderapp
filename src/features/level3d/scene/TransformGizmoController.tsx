@@ -61,9 +61,11 @@ export function TransformGizmoController({
   const lights = useLevel3dStore((s) => s.lights);
   const texts = useLevel3dStore((s) => s.texts);
   const splines = useLevel3dStore((s) => s.splines);
+  const markers = useLevel3dStore((s) => s.markers);
   const groups = useLevel3dStore((s) => s.groups);
   const selectedIds = useLevel3dStore((s) => s.selectedIds);
   const selectedSplinePointIndex = useLevel3dStore((s) => s.selectedSplinePointIndex);
+  const selectedMarkerPointIndex = useLevel3dStore((s) => s.selectedMarkerPointIndex);
   const activeTool = useLevel3dStore((s) => s.activeTool);
   const snapEnabled = useLevel3dStore((s) => s.snapEnabled);
   const stepScale = useLevel3dStore((s) => s.stepScale);
@@ -74,6 +76,8 @@ export function TransformGizmoController({
   const commitLightChange = useLevel3dStore((s) => s.commitLightChange);
   const updateTextLive = useLevel3dStore((s) => s.updateTextLive);
   const commitTextChange = useLevel3dStore((s) => s.commitTextChange);
+  const updateMarkerLive = useLevel3dStore((s) => s.updateMarkerLive);
+  const commitMarkerChange = useLevel3dStore((s) => s.commitMarkerChange);
   const updateMultiTransformLive = useLevel3dStore((s) => s.updateMultiTransformLive);
   const commitMultiTransform = useLevel3dStore((s) => s.commitMultiTransform);
 
@@ -82,43 +86,48 @@ export function TransformGizmoController({
   const transformableIds = useMemo(() => {
     const valid: string[] = [];
     for (const id of selectedIds) {
-      const found = findSceneItemById(id, objects, lights, texts, splines);
+      const found = findSceneItemById(id, objects, lights, texts, splines, [], markers);
       if (!found || isItemEffectivelyHidden(found.item, groups) || isItemEffectivelyLocked(found.item, groups)) continue;
       valid.push(id);
     }
     return valid;
-  }, [groups, lights, objects, selectedIds, splines, texts]);
+  }, [groups, lights, markers, objects, selectedIds, splines, texts]);
 
   const singleId = transformableIds.length === 1 ? transformableIds[0]! : null;
-  const singleRef = singleId ? findSceneItemById(singleId, objects, lights, texts, splines) : null;
+  const singleRef = singleId ? findSceneItemById(singleId, objects, lights, texts, splines, [], markers) : null;
   const isSingleLight = singleRef?.kind === 'light';
   const isSingleText = singleRef?.kind === 'text';
   const isSingleSpline = singleRef?.kind === 'spline';
-  const usePivot = transformableIds.length > 1 || isSingleSpline;
-  const pointGizmoActive = isSingleSpline && selectedSplinePointIndex !== null;
+  const singleMarkerKind = singleRef?.kind === 'marker' ? singleRef.item.kind : null;
+  const isSingleSpawn = singleMarkerKind === 'spawn';
+  const isSingleTrigger = singleMarkerKind === 'trigger';
+  const isSinglePointMarker = singleMarkerKind === 'cover' || singleMarkerKind === 'patrol';
+  const usePivot = transformableIds.length > 1 || isSingleSpline || isSinglePointMarker;
+  const pointGizmoActive = (isSingleSpline && selectedSplinePointIndex !== null) || (isSinglePointMarker && selectedMarkerPointIndex !== null);
   const targetObject = usePivot ? pivotNode : singleId ? (objectMapRef.current.get(singleId) ?? null) : null;
   const effectiveMode: 'translate' | 'rotate' | 'scale' =
-    isSingleLight && activeTool === 'scale' ? 'translate' : activeTool === 'rotate' ? 'rotate' : activeTool === 'scale' ? 'scale' : 'translate';
+    (isSingleLight || isSingleSpawn) && activeTool === 'scale' ? 'translate' : activeTool === 'rotate' ? 'rotate' : activeTool === 'scale' ? 'scale' : 'translate';
 
   // Keep latest reactive data in a ref so the drag-listener effect never tears down mid-drag
   const latestRef = useRef({
-    transformableIds, singleId, usePivot, pivotNode, effectiveMode, isSingleLight, isSingleText, targetObject,
+    transformableIds, singleId, usePivot, pivotNode, effectiveMode, isSingleLight, isSingleText, isSingleSpawn, isSingleTrigger, targetObject,
   });
   latestRef.current = {
-    transformableIds, singleId, usePivot, pivotNode, effectiveMode, isSingleLight, isSingleText, targetObject,
+    transformableIds, singleId, usePivot, pivotNode, effectiveMode, isSingleLight, isSingleText, isSingleSpawn, isSingleTrigger, targetObject,
   };
 
   useEffect(() => {
     if (!usePivot || !pivotNode || isTransformingRef.current) return;
-    const center = computeCommonPivotCenter(transformableIds, objectMapRef.current, objects, lights, texts, splines);
+    const center = computeCommonPivotCenter(transformableIds, objectMapRef.current, objects, lights, texts, splines, markers);
     pivotNode.position.copy(center);
     pivotNode.rotation.set(0, 0, 0);
     pivotNode.scale.set(1, 1, 1);
     pivotNode.updateMatrixWorld(true);
-  }, [isTransformingRef, lights, objectMapRef, objects, pivotNode, sceneRefRevision, splines, texts, transformableIds, usePivot]);
+  }, [isTransformingRef, lights, markers, objectMapRef, objects, pivotNode, sceneRefRevision, splines, texts, transformableIds, usePivot]);
 
   const showGizmo =
     cameraMode !== 'walk' && activeTool !== 'select' && activeTool !== 'morph' && activeTool !== 'spline' &&
+    activeTool !== 'scatter' && activeTool !== 'marker' && activeTool !== 'ruler' &&
     !pointGizmoActive && transformableIds.length > 0 && targetObject !== null;
 
   useEffect(() => {
@@ -143,15 +152,17 @@ export function TransformGizmoController({
       if (cur.usePivot && cur.pivotNode) {
         if (!multiSnapRef.current) {
           pivotStartPosRef.current.copy(cur.pivotNode.position);
-          multiSnapRef.current = captureMultiDragSnapshots(cur.transformableIds, st.objects, st.lights, st.texts, st.splines);
+          multiSnapRef.current = captureMultiDragSnapshots(cur.transformableIds, st.objects, st.lights, st.texts, st.splines, st.markers);
         }
         return;
       }
       if (cur.singleId && !beforeRef.current) {
-        const found = findSceneItemById(cur.singleId, st.objects, st.lights, st.texts, st.splines);
+        const found = findSceneItemById(cur.singleId, st.objects, st.lights, st.texts, st.splines, st.scatters, st.markers);
         if (found?.kind === 'light') beforeRef.current = { position: { ...found.item.position }, rotation: { ...found.item.rotation } };
         else if (found?.kind === 'text') beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
         else if (found?.kind === 'object') beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
+        else if (found?.kind === 'marker' && found.item.kind === 'spawn') beforeRef.current = { position: { ...found.item.position }, rotation: { x: 0, y: found.item.rotationY, z: 0 } };
+        else if (found?.kind === 'marker' && found.item.kind === 'trigger') beforeRef.current = { position: { ...found.item.position }, scale: { ...found.item.scale }, rotation: { ...found.item.rotation } };
       }
     };
 
@@ -167,7 +178,7 @@ export function TransformGizmoController({
           commitMultiTransform(applyMultiPivotDelta(cur.effectiveMode, pivotStartPosRef.current, cur.pivotNode, snaps, objectMapRef.current));
         }
         const st = useLevel3dStore.getState();
-        const center = computeCommonPivotCenter(cur.transformableIds, objectMapRef.current, st.objects, st.lights, st.texts, st.splines);
+        const center = computeCommonPivotCenter(cur.transformableIds, objectMapRef.current, st.objects, st.lights, st.texts, st.splines, st.markers);
         cur.pivotNode.position.copy(center);
         cur.pivotNode.rotation.set(0, 0, 0);
         cur.pivotNode.scale.set(1, 1, 1);
@@ -177,9 +188,11 @@ export function TransformGizmoController({
       const before = beforeRef.current;
       beforeRef.current = null;
       if (before && cur.singleId && cur.targetObject) {
-        const after = readTransform(cur.targetObject, !cur.isSingleLight);
+        const after = readTransform(cur.targetObject, !cur.isSingleLight && !cur.isSingleSpawn);
         if (cur.isSingleLight) commitLightChange(cur.singleId, before, after);
         else if (cur.isSingleText) commitTextChange(cur.singleId, before, after);
+        else if (cur.isSingleSpawn) commitMarkerChange(cur.singleId, { position: before.position, rotationY: before.rotation.y }, { position: after.position, rotationY: after.rotation.y });
+        else if (cur.isSingleTrigger) commitMarkerChange(cur.singleId, before, after);
         else commitObjectChange(cur.singleId, before, after);
       }
     };
@@ -215,8 +228,9 @@ export function TransformGizmoController({
       multiSnapRef.current = null;
       unlockOrbit();
     };
-  }, [commitLightChange, commitMultiTransform, commitObjectChange, commitTextChange, controlsNode, isTransformingRef, lastTransformEndRef, objectMapRef, orbitRef, setDraggingTransform]);
+  }, [commitLightChange, commitMarkerChange, commitMultiTransform, commitObjectChange, commitTextChange, controlsNode, isTransformingRef, lastTransformEndRef, objectMapRef, orbitRef, setDraggingTransform]);
 
+  const hideXZ = isSingleSpawn && effectiveMode === 'rotate';
   return (
     <>
       {usePivot && <group ref={setPivotNode} name="__wb3d_multi_pivot__" />}
@@ -226,6 +240,8 @@ export function TransformGizmoController({
           object={targetObject}
           mode={effectiveMode}
           size={0.85}
+          showX={!hideXZ}
+          showZ={!hideXZ}
           translationSnap={snapEnabled ? stepScale : null}
           scaleSnap={snapEnabled ? stepScale : null}
           rotationSnap={snapEnabled ? THREE.MathUtils.degToRad(15) : null}
@@ -238,9 +254,11 @@ export function TransformGizmoController({
               return;
             }
             if (!cur.singleId) return;
-            const next = readTransform(cur.targetObject, !cur.isSingleLight);
+            const next = readTransform(cur.targetObject, !cur.isSingleLight && !cur.isSingleSpawn);
             if (cur.isSingleLight) updateLightLive(cur.singleId, next);
             else if (cur.isSingleText) updateTextLive(cur.singleId, next);
+            else if (cur.isSingleSpawn) updateMarkerLive(cur.singleId, { position: next.position, rotationY: next.rotation.y });
+            else if (cur.isSingleTrigger) updateMarkerLive(cur.singleId, next);
             else updateObjectLive(cur.singleId, next);
           }}
         />

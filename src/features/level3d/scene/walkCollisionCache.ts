@@ -37,7 +37,7 @@ export function collectWalkCollisionCache(
     root.updateMatrixWorld(true);
     root.traverse((child) => {
       if (!(child instanceof THREE.Mesh) || !child.visible) return;
-      if (child.userData?.kind === 'text3d' || child.userData?.noCollision || child.userData?.isCutout || child.userData?.isScatter) return;
+      if (child.userData?.kind === 'text3d' || child.userData?.noCollision || child.userData?.isCutout || child.userData?.isScatter || child.userData?.isMarker) return;
       ensureGeometryBvh(child.geometry);
       const box = new THREE.Box3().setFromObject(child);
       if (!box.isEmpty()) entries.push({ mesh: child, box });

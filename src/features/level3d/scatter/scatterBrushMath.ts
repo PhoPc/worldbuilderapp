@@ -45,7 +45,7 @@ export function raycastScatterSurface(
     for (let i = 0; i < hits.length; i += 1) {
       const h = hits[i]!;
       const ud = h.object.userData;
-      if (ud?.isScatter || ud?.noCollision || ud?.isBrushRing || ud?.isCutout || ud?.kind === 'text3d') {
+      if (ud?.isScatter || ud?.noCollision || ud?.isBrushRing || ud?.isCutout || ud?.isMarker || ud?.kind === 'text3d') {
         continue;
       }
       if (!(h.object instanceof THREE.Mesh)) continue;

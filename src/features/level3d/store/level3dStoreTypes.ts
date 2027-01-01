@@ -1,9 +1,9 @@
 import type { Prefab3d } from '../prefabs/prefabStorage';
 import type {
   CameraMode, CameraRequest, CameraViewPreset, CsgOperation, CustomAsset3d, CutoutPresetKind,
-  EditorCameraMode, EnvironmentLightingState, FontAsset3d, Level3dGroup, LightKind, MinimapTag,
-  PrimitiveKind, ScatterBrushState, ScatterInstance3d, SceneLight3d, SceneObject3d, SceneScatter3d,
-  SceneSpline3d, SceneText3d, SplineMode, TerrainBrushState, TerrainPaintBrushState, TerrainToolTab,
+  EditorCameraMode, EnvironmentLightingState, FontAsset3d, Level3dGroup, LightKind, MarkerDrawMode, MinimapTag,
+  PrimitiveKind, ScatterBrushState, ScatterInstance3d, SceneLight3d, SceneMarker3d, SceneObject3d, SceneScatter3d,
+  SceneSpline3d, SceneText3d, SpawnRole, SplineMode, TerrainBrushState, TerrainPaintBrushState, TerrainToolTab,
   TextureAsset3d, TransformTool, Vec3,
 } from '../types';
 import type { BatchItemPatch } from './level3dHistory';
@@ -16,6 +16,7 @@ export interface HydrateLevel3dSnapshot {
   texts?: SceneText3d[];
   splines?: SceneSpline3d[];
   scatters?: SceneScatter3d[];
+  markers?: SceneMarker3d[];
   groups?: Level3dGroup[];
   environment: EnvironmentLightingState;
   textures: TextureAsset3d[];
@@ -41,6 +42,14 @@ export interface Level3dState {
   selectedSplinePointIndex: number | null;
   scatters: SceneScatter3d[];
   selectedScatterId: string | null;
+  markers: SceneMarker3d[];
+  selectedMarkerId: string | null;
+  selectedMarkerPointIndex: number | null;
+  markerDrawMode: MarkerDrawMode;
+  markerDraftPoints: Vec3[];
+  patrolPreviewMarkerId: string | null;
+  rulerPoints: Vec3[];
+  rulerHoverPoint: Vec3 | null;
   scatterBrush: ScatterBrushState;
   splineDrawMode: SplineMode;
   splineDraftPoints: Vec3[];
@@ -90,6 +99,22 @@ export interface Level3dState {
   selectSpline: (id: string | null) => void;
   selectSplinePoint: (splineId: string, pointIndex: number | null) => void;
   selectScatter: (id: string | null) => void;
+  selectMarker: (id: string | null) => void;
+  selectMarkerPoint: (markerId: string, pointIndex: number | null) => void;
+  addSpawnMarker: (labelPrefix: string, role?: SpawnRole, spawnPos?: Vec3) => SceneMarker3d;
+  addTriggerMarker: (labelPrefix: string, spawnPos?: Vec3) => SceneMarker3d;
+  startMarkerTool: (mode?: MarkerDrawMode) => void;
+  setMarkerDrawMode: (mode: MarkerDrawMode) => void;
+  addMarkerDraftPoint: (point: Vec3) => void;
+  finishMarkerDraft: (labelPrefix: string) => SceneMarker3d | null;
+  cancelMarkerDraft: () => void;
+  updateMarkerLive: (id: string, patch: Partial<SceneMarker3d>) => void;
+  commitMarkerChange: (id: string, before: Partial<SceneMarker3d>, after: Partial<SceneMarker3d>) => void;
+  setPatrolPreviewMarkerId: (id: string | null) => void;
+  startRulerTool: () => void;
+  addRulerPoint: (point: Vec3) => void;
+  setRulerHoverPoint: (point: Vec3 | null) => void;
+  clearRulerPoints: () => void;
   startScatterTool: () => void;
   setScatterBrush: (patch: Partial<ScatterBrushState>) => void;
   addScatterLayerTemp: (layer: SceneScatter3d) => void;

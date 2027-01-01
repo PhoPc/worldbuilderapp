@@ -6,6 +6,7 @@ import { useTranslation } from '../../../shared/i18n';
 import { isCsgCutout } from '../primitives/csgEngine';
 import {
   filterVisibleLights,
+  filterVisibleMarkers,
   filterVisibleObjects,
   filterVisibleScatters,
   filterVisibleSplines,
@@ -31,6 +32,7 @@ export function Export3dSceneModal() {
   const texts = useLevel3dStore((state) => state.texts);
   const splines = useLevel3dStore((state) => state.splines);
   const scatters = useLevel3dStore((state) => state.scatters);
+  const markers = useLevel3dStore((state) => state.markers);
   const groups = useLevel3dStore((state) => state.groups);
   const environment = useLevel3dStore((state) => state.environment);
   const customAssets = useLevel3dStore((state) => state.customAssets);
@@ -41,6 +43,7 @@ export function Export3dSceneModal() {
   const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
   const visibleSplines = useMemo(() => filterVisibleSplines(splines, groups), [splines, groups]);
   const visibleScatters = useMemo(() => filterVisibleScatters(scatters, groups), [scatters, groups]);
+  const visibleMarkers = useMemo(() => filterVisibleMarkers(markers, groups), [markers, groups]);
 
   const [fileName, setFileName] = useState('level-export');
   const [includeJson, setIncludeJson] = useState(true);
@@ -62,7 +65,7 @@ export function Export3dSceneModal() {
       const glbBlob = await exportSceneToGlb(visibleObjects, visibleTexts, visibleSplines, visibleScatters);
       triggerFileDownload(glbBlob, `${baseName}.glb`);
       if (includeJson) {
-        const jsonText = buildSceneLayoutJson(projectName, exportableObjects, customAssets, visibleLights, environment, visibleTexts, visibleSplines, visibleScatters);
+        const jsonText = buildSceneLayoutJson(projectName, exportableObjects, customAssets, visibleLights, environment, visibleTexts, visibleSplines, visibleScatters, visibleMarkers);
         triggerFileDownload(new Blob([jsonText], { type: 'application/json' }), `${baseName}.json`);
       }
       showToast(

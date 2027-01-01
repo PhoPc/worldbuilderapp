@@ -107,6 +107,23 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
           return;
         }
       }
+      if (store.activeTool === 'marker') {
+        if (event.key === 'Enter' || event.key === 'Escape') {
+          event.preventDefault();
+          if (event.key === 'Enter' && store.markerDraftPoints.length >= 2) {
+            store.finishMarkerDraft(store.markerDrawMode === 'cover' ? 'Cover' : 'Patrol');
+          } else {
+            store.cancelMarkerDraft();
+          }
+          return;
+        }
+      }
+      if (store.activeTool === 'ruler' && event.key === 'Escape') {
+        event.preventDefault();
+        store.clearRulerPoints();
+        store.setActiveTool('select');
+        return;
+      }
       if (store.activeTool === 'scatter' && event.key === 'Escape') {
         event.preventDefault();
         store.setActiveTool('select');
@@ -116,6 +133,11 @@ export function Level3dEditorShell(props: Level3dTopBarProps) {
       if (event.key === 'Escape' && store.selectedSplineId && store.selectedSplinePointIndex !== null) {
         event.preventDefault();
         store.selectSplinePoint(store.selectedSplineId, null);
+        return;
+      }
+      if (event.key === 'Escape' && store.selectedMarkerId && store.selectedMarkerPointIndex !== null) {
+        event.preventDefault();
+        store.selectMarkerPoint(store.selectedMarkerId, null);
         return;
       }
 

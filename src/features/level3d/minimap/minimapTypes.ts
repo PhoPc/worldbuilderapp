@@ -37,6 +37,7 @@ export interface MinimapSettings {
   showGrid: boolean;
   gridSpacing: 1 | 5;
   show3dLabels: boolean;
+  includeTacticalMarkers: boolean;
   transparentBg: boolean;
   bgColor: string;
   resolution: number;
@@ -102,6 +103,7 @@ export function createDefaultMinimapSettings(baseName: string): MinimapSettings 
     showGrid: true,
     gridSpacing: 1,
     show3dLabels: true,
+    includeTacticalMarkers: false,
     transparentBg: false,
     bgColor: '#f8fafc',
     resolution: 1024,

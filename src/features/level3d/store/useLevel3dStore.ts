@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { disposeAllCustomAssets, getCustomAssetMeta } from '../customAssets/customAssetRegistry';
+import { applyMarkerPatch, buildNewCoverMarker, buildNewPatrolMarker, buildNewSpawnMarker, buildNewTriggerMarker, cloneSceneMarker3d, normalizeMarkerPatch } from '../markers/markerStoreHelpers';
 import { instantiatePrefabItems } from '../prefabs/prefabStorage';
 import { DEFAULT_OBJECT_MORPH } from '../primitives/meshMorphEngine';
 import { MIN_UV_TILE_SCALE } from '../primitives/primitiveGeometry';
@@ -29,21 +30,22 @@ import type { HydrateLevel3dSnapshot, Level3dState } from './level3dStoreTypes';
 import { cloneSceneText3d, normalizeTextPatch } from './level3dTextHelpers';
 
 export type { HydrateLevel3dSnapshot };
-const EMPTY_SEL = { selectedIds: [] as string[], selectedId: null, selectedObjectId: null, selectedLightId: null, selectedTextId: null, selectedSplineId: null, selectedScatterId: null, selectedSplinePointIndex: null };
+const EMPTY_SEL = { selectedIds: [] as string[], selectedId: null, selectedObjectId: null, selectedLightId: null, selectedTextId: null, selectedSplineId: null, selectedScatterId: null, selectedMarkerId: null, selectedSplinePointIndex: null, selectedMarkerPointIndex: null };
 let requestNonce = 0;
 
 export const useLevel3dStore = create<Level3dState>((set, get) => {
-  const applyBatch = (res: BatchActionResult | null) => { if (!res) return; pushLevel3dCommand(res.command); set({ ...res.nextState, selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); };
+  const applyBatch = (res: BatchActionResult | null) => { if (!res) return; pushLevel3dCommand(res.command); set({ ...res.nextState, selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); };
   const commitObjField = <K extends keyof SceneObject3d>(key: K, value: SceneObject3d[K]) => { const o = get().objects.find((i) => i.id === get().selectedObjectId); if (o && o[key] !== value) get().commitObjectChange(o.id, { [key]: o[key] }, { [key]: value }); };
   const pushAndAddObj = (obj: SceneObject3d) => {
     pushLevel3dCommand({ type: 'add-object', object: cloneSceneObject3d(obj), prevSelectedId: get().selectedId });
-    set((s) => { const objects = [...s.objects, obj]; return { objects, ...syncPrimarySelection([obj.id], objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }; });
+    set((s) => { const objects = [...s.objects, obj]; return { objects, ...syncPrimarySelection([obj.id], objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }; });
   };
-  const selectSingle = (id: string | null) => set((s) => ({ ...syncPrimarySelection(id ? [id] : [], s.objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null }));
+  const selectSingle = (id: string | null) => set((s) => ({ ...syncPrimarySelection(id ? [id] : [], s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null }));
 
   return {
     projectId: makeLevel3dId('level3d'), projectName: 'Untitled Level', isDirty: false,
-    objects: [], lights: [], texts: [], splines: [], scatters: [], groups: [], ...EMPTY_SEL,
+    objects: [], lights: [], texts: [], splines: [], scatters: [], markers: [], groups: [], ...EMPTY_SEL,
+    markerDrawMode: 'cover', markerDraftPoints: [], patrolPreviewMarkerId: null, rulerPoints: [], rulerHoverPoint: null,
     scatterBrush: { ...DEFAULT_SCATTER_BRUSH }, splineDrawMode: 'road', splineDraftPoints: [], isDraggingTransform: false, isTerrainBrushActive: false,
     fonts: getBuiltIn3dFonts(), fontRevision: 0, terrainToolTab: 'sculpt', terrainBrush: { ...DEFAULT_TERRAIN_BRUSH }, terrainPaintBrush: { ...DEFAULT_TERRAIN_PAINT_BRUSH },
     environment: { ...DEFAULT_ENVIRONMENT_LIGHTING }, textures: getBuiltIn3dTextures(), customAssets: [], activeTool: 'move',
@@ -53,7 +55,8 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     initNewProject: (projectName, id) => {
       disposeAllCustom3dTextures(); disposeAllCustom3dFonts(); disposeAllCustomAssets(); disposeAllTerrainPaints(); clearLevel3dHistory();
       set((s) => ({
-        projectId: id ?? makeLevel3dId('level3d'), projectName, isDirty: false, objects: [], lights: [], texts: [], splines: [], scatters: [], groups: [], ...EMPTY_SEL,
+        projectId: id ?? makeLevel3dId('level3d'), projectName, isDirty: false, objects: [], lights: [], texts: [], splines: [], scatters: [], markers: [], groups: [], ...EMPTY_SEL,
+        markerDrawMode: 'cover', markerDraftPoints: [], patrolPreviewMarkerId: null, rulerPoints: [], rulerHoverPoint: null,
         scatterBrush: { ...DEFAULT_SCATTER_BRUSH }, splineDrawMode: 'road', splineDraftPoints: [], isDraggingTransform: false, isTerrainBrushActive: false,
         fonts: getBuiltIn3dFonts(), fontRevision: s.fontRevision + 1, terrainToolTab: 'sculpt', terrainBrush: { ...DEFAULT_TERRAIN_BRUSH }, terrainPaintBrush: { ...DEFAULT_TERRAIN_PAINT_BRUSH },
         environment: { ...DEFAULT_ENVIRONMENT_LIGHTING }, textures: getBuiltIn3dTextures(), customAssets: [], activeTool: 'move', snapEnabled: true, stepScale: 0.5,
@@ -65,8 +68,8 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
       clearLevel3dHistory();
       set((s) => ({
         projectId: snapshot.projectId, projectName: snapshot.projectName, isDirty: false,
-        objects: snapshot.objects, lights: snapshot.lights, texts: snapshot.texts ?? [], splines: (snapshot.splines ?? []).map(cloneSceneSpline3d), scatters: (snapshot.scatters ?? []).map(cloneSceneScatter3d),
-        groups: cloneLevel3dGroups(snapshot.groups ?? []), ...EMPTY_SEL, splineDraftPoints: [], isDraggingTransform: false, isTerrainBrushActive: false,
+        objects: snapshot.objects, lights: snapshot.lights, texts: snapshot.texts ?? [], splines: (snapshot.splines ?? []).map(cloneSceneSpline3d), scatters: (snapshot.scatters ?? []).map(cloneSceneScatter3d), markers: (snapshot.markers ?? []).map(cloneSceneMarker3d),
+        groups: cloneLevel3dGroups(snapshot.groups ?? []), ...EMPTY_SEL, splineDraftPoints: [], markerDraftPoints: [], patrolPreviewMarkerId: null, rulerPoints: [], rulerHoverPoint: null, isDraggingTransform: false, isTerrainBrushActive: false,
         fonts: snapshot.fonts ?? getBuiltIn3dFonts(), fontRevision: s.fontRevision + 1, environment: { ...DEFAULT_ENVIRONMENT_LIGHTING, ...snapshot.environment },
         textures: snapshot.textures, customAssets: snapshot.customAssets, snapEnabled: snapshot.snapEnabled, stepScale: snapshot.stepScale, gridVisible: snapshot.gridVisible,
         cameraMode: 'perspective', previousEditorCameraMode: 'perspective', walkSpawnPoint: null, isExport3dModalOpen: false, isExportMinimapModalOpen: false,
@@ -74,7 +77,10 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
       }));
     },
     markClean: (projectId, projectName) => set((s) => ({ isDirty: false, projectId: projectId ?? s.projectId, projectName: projectName ?? s.projectName })),
-    setActiveTool: (activeTool) => set((s) => ({ activeTool, splineDraftPoints: activeTool === 'spline' ? s.splineDraftPoints : [], isTerrainBrushActive: false })),
+    setActiveTool: (activeTool) => set((s) => ({
+      activeTool, splineDraftPoints: activeTool === 'spline' ? s.splineDraftPoints : [], markerDraftPoints: activeTool === 'marker' ? s.markerDraftPoints : [],
+      rulerPoints: activeTool === 'ruler' ? s.rulerPoints : [], rulerHoverPoint: activeTool === 'ruler' ? s.rulerHoverPoint : null, isTerrainBrushActive: false,
+    })),
     setDraggingTransform: (isDraggingTransform) => set({ isDraggingTransform }),
     setTerrainBrushActive: (isTerrainBrushActive) => set({ isTerrainBrushActive }),
     setTerrainToolTab: (terrainToolTab) => set({ terrainToolTab }),
@@ -84,25 +90,63 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     setStepScale: (v) => set({ stepScale: Math.max(0.05, Math.min(100, round3d(safeNumber3d(v, 0.5)))), isDirty: true }),
     setCameraMode: (mode) => set({ cameraMode: mode, previousEditorCameraMode: mode }),
     toggleCameraMode: () => set((s) => { const next: EditorCameraMode = s.cameraMode === 'perspective' ? 'orthographic' : 'perspective'; return { cameraMode: next, previousEditorCameraMode: next }; }),
-    enterWalkMode: (spawnPoint) => set((s) => ({ previousEditorCameraMode: s.cameraMode === 'walk' ? s.previousEditorCameraMode : s.cameraMode, cameraMode: 'walk', walkSpawnPoint: cloneVec3(spawnPoint), splineDraftPoints: [], selectedSplinePointIndex: null, isDraggingTransform: false, isTerrainBrushActive: false })),
+    enterWalkMode: (spawnPoint) => set((s) => ({ previousEditorCameraMode: s.cameraMode === 'walk' ? s.previousEditorCameraMode : s.cameraMode, cameraMode: 'walk', walkSpawnPoint: cloneVec3(spawnPoint), activeTool: s.activeTool === 'ruler' || s.activeTool === 'marker' ? 'select' : s.activeTool, splineDraftPoints: [], markerDraftPoints: [], rulerPoints: [], rulerHoverPoint: null, patrolPreviewMarkerId: null, selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDraggingTransform: false, isTerrainBrushActive: false })),
     exitWalkMode: () => set((s) => ({ cameraMode: s.previousEditorCameraMode, walkSpawnPoint: null })),
     toggleGrid: () => set((s) => ({ gridVisible: !s.gridVisible, isDirty: true })),
-    selectObject: selectSingle, selectLight: selectSingle, selectText: selectSingle, selectSpline: selectSingle, selectScatter: selectSingle,
-    selectSplinePoint: (splineId, pointIndex) => set((s) => ({ ...syncPrimarySelection([splineId], s.objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: pointIndex })),
+    selectObject: selectSingle, selectLight: selectSingle, selectText: selectSingle, selectSpline: selectSingle, selectScatter: selectSingle, selectMarker: selectSingle,
+    selectSplinePoint: (splineId, pointIndex) => set((s) => ({ ...syncPrimarySelection([splineId], s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: pointIndex, selectedMarkerPointIndex: null })),
+    selectMarkerPoint: (markerId, pointIndex) => set((s) => ({ ...syncPrimarySelection([markerId], s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedMarkerPointIndex: pointIndex, selectedSplinePointIndex: null })),
     clearSelection: () => set(EMPTY_SEL),
     toggleSelectItem: (id, additive = false) => set((s) => {
-      if (!additive) return { ...syncPrimarySelection([id], s.objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null };
+      if (!additive) return { ...syncPrimarySelection([id], s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null };
       const nextIds = s.selectedIds.includes(id) ? s.selectedIds.filter((i) => i !== id) : [...s.selectedIds, id];
-      return { ...syncPrimarySelection(nextIds, s.objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null };
+      return { ...syncPrimarySelection(nextIds, s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null };
     }),
     selectGroup: (groupId, additive = false) => set((s) => {
-      const mIds = getGroupMemberIds(groupId, s.objects, s.lights, s.texts, { groups: s.groups }, s.splines, s.scatters);
+      const mIds = getGroupMemberIds(groupId, s.objects, s.lights, s.texts, { groups: s.groups }, s.splines, s.scatters, s.markers);
       if (mIds.length === 0) return {};
-      if (!additive) return { ...syncPrimarySelection(mIds, s.objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null };
+      if (!additive) return { ...syncPrimarySelection(mIds, s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null };
       const ms = new Set(mIds);
       const nextIds = mIds.every((id) => s.selectedIds.includes(id)) ? s.selectedIds.filter((id) => !ms.has(id)) : [...s.selectedIds, ...mIds];
-      return { ...syncPrimarySelection(nextIds, s.objects, s.lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null };
+      return { ...syncPrimarySelection(nextIds, s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null };
     }),
+    addSpawnMarker: (labelPrefix, role = 'player', spawnPos) => {
+      const s = get(); const marker = buildNewSpawnMarker(s.markers, labelPrefix, role, s.snapEnabled, s.stepScale, spawnPos);
+      pushLevel3dCommand({ type: 'add-marker', marker: cloneSceneMarker3d(marker), prevSelectedId: s.selectedId });
+      const markers = [...s.markers, marker];
+      set({ markers, ...syncPrimarySelection([marker.id], s.objects, s.lights, s.texts, s.splines, s.scatters, markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() });
+      return marker;
+    },
+    addTriggerMarker: (labelPrefix, spawnPos) => {
+      const s = get(); const marker = buildNewTriggerMarker(s.markers, labelPrefix, s.snapEnabled, s.stepScale, spawnPos);
+      pushLevel3dCommand({ type: 'add-marker', marker: cloneSceneMarker3d(marker), prevSelectedId: s.selectedId });
+      const markers = [...s.markers, marker];
+      set({ markers, ...syncPrimarySelection([marker.id], s.objects, s.lights, s.texts, s.splines, s.scatters, markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() });
+      return marker;
+    },
+    startMarkerTool: (mode) => set((s) => ({ activeTool: 'marker', markerDrawMode: mode ?? s.markerDrawMode, markerDraftPoints: [], splineDraftPoints: [], rulerPoints: [], rulerHoverPoint: null, selectedMarkerPointIndex: null, selectedSplinePointIndex: null })),
+    setMarkerDrawMode: (markerDrawMode) => set({ markerDrawMode }),
+    addMarkerDraftPoint: (point) => set((s) => ({ markerDraftPoints: [...s.markerDraftPoints, { x: round3d(point.x), y: round3d(point.y), z: round3d(point.z) }] })),
+    finishMarkerDraft: (labelPrefix) => {
+      const s = get(); if (s.markerDraftPoints.length < 2) { set({ markerDraftPoints: [], activeTool: 'move' }); return null; }
+      const marker = s.markerDrawMode === 'cover' ? buildNewCoverMarker(s.markers, s.markerDraftPoints, labelPrefix) : buildNewPatrolMarker(s.markers, s.markerDraftPoints, labelPrefix);
+      pushLevel3dCommand({ type: 'add-marker', marker: cloneSceneMarker3d(marker), prevSelectedId: s.selectedId });
+      const markers = [...s.markers, marker];
+      set({ markers, markerDraftPoints: [], activeTool: 'move', ...syncPrimarySelection([marker.id], s.objects, s.lights, s.texts, s.splines, s.scatters, markers), selectedMarkerPointIndex: null, selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() });
+      return marker;
+    },
+    cancelMarkerDraft: () => set({ markerDraftPoints: [], activeTool: 'move' }),
+    updateMarkerLive: (id, patch) => { const c = normalizeMarkerPatch(patch); set((s) => ({ markers: s.markers.map((m) => (m.id === id ? applyMarkerPatch(m, c) : m)), isDirty: true })); },
+    commitMarkerChange: (id, before, after) => {
+      const cb = normalizeMarkerPatch(before); const ca = normalizeMarkerPatch(after); if (!patchHasChanges(cb, ca)) return;
+      pushLevel3dCommand({ type: 'update-marker', markerId: id, before: cb, after: ca });
+      set((s) => ({ markers: s.markers.map((m) => (m.id === id ? applyMarkerPatch(m, ca) : m)), isDirty: true, ...getLevel3dHistoryFlags() }));
+    },
+    setPatrolPreviewMarkerId: (patrolPreviewMarkerId) => set({ patrolPreviewMarkerId }),
+    startRulerTool: () => set({ activeTool: 'ruler', rulerPoints: [], rulerHoverPoint: null, splineDraftPoints: [], markerDraftPoints: [], isTerrainBrushActive: false }),
+    addRulerPoint: (point) => set((s) => ({ rulerPoints: [...s.rulerPoints, { x: round3d(point.x), y: round3d(point.y), z: round3d(point.z) }] })),
+    setRulerHoverPoint: (rulerHoverPoint) => set({ rulerHoverPoint }),
+    clearRulerPoints: () => set({ rulerPoints: [], rulerHoverPoint: null }),
     startSplineTool: (mode) => set((s) => ({ activeTool: 'spline', splineDrawMode: mode ?? s.splineDrawMode, splineDraftPoints: [], selectedSplinePointIndex: null })),
     setSplineDrawMode: (splineDrawMode) => set({ splineDrawMode }),
     addSplineDraftPoint: (point) => set((s) => ({ splineDraftPoints: [...s.splineDraftPoints, { x: round3d(point.x), y: round3d(point.y), z: round3d(point.z) }] })),
@@ -111,7 +155,7 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
       const spline = buildNewSpline(s.splines, s.splineDrawMode, s.splineDraftPoints, labelPrefix);
       pushLevel3dCommand({ type: 'add-spline', spline: cloneSceneSpline3d(spline), prevSelectedId: s.selectedId });
       const splines = [...s.splines, spline];
-      set({ splines, splineDraftPoints: [], activeTool: 'move', ...syncPrimarySelection([spline.id], s.objects, s.lights, s.texts, splines, s.scatters), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() });
+      set({ splines, splineDraftPoints: [], activeTool: 'move', ...syncPrimarySelection([spline.id], s.objects, s.lights, s.texts, splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() });
       return spline;
     },
     cancelSplineDraft: () => set({ splineDraftPoints: [], activeTool: 'move' }),
@@ -153,14 +197,14 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     setObjectCsgOperation: (id, op) => { const obj = get().objects.find((o) => o.id === id); if (obj && (obj.csgOperation ?? 'none') !== op) get().commitObjectChange(id, { csgOperation: obj.csgOperation ?? 'none' }, { csgOperation: op }); },
     addCustomAsset: (asset) => set((s) => ({ customAssets: [...s.customAssets, asset], isDirty: true })),
     addCustomObjectInstance: (assetId, spawnPos) => { const s = get(); const a = s.customAssets.find((i) => i.id === assetId) ?? getCustomAssetMeta(assetId); if (!a) return null; const obj = buildNewCustomInstance(s.objects, a, s.snapEnabled, s.stepScale, spawnPos); pushAndAddObj(obj); return obj; },
-    addLight: (kind, labelPrefix, spawnPos) => { const s = get(); const light = buildNewLight(s.lights, kind, labelPrefix, spawnPos); pushLevel3dCommand({ type: 'add-light', light: cloneSceneLight3d(light), prevSelectedLightId: s.selectedId }); const lights = [...s.lights, light]; set({ lights, ...syncPrimarySelection([light.id], s.objects, lights, s.texts, s.splines, s.scatters), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); return light; },
-    addTextLabel: (labelPrefix, spawnPos) => { const s = get(); const item = buildNewTextLabel(s.texts, labelPrefix, spawnPos); pushLevel3dCommand({ type: 'add-text', text: cloneSceneText3d(item), prevSelectedTextId: s.selectedId }); const texts = [...s.texts, item]; set({ texts, ...syncPrimarySelection([item.id], s.objects, s.lights, texts, s.splines, s.scatters), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); return item; },
+    addLight: (kind, labelPrefix, spawnPos) => { const s = get(); const light = buildNewLight(s.lights, kind, labelPrefix, spawnPos); pushLevel3dCommand({ type: 'add-light', light: cloneSceneLight3d(light), prevSelectedLightId: s.selectedId }); const lights = [...s.lights, light]; set({ lights, ...syncPrimarySelection([light.id], s.objects, lights, s.texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); return light; },
+    addTextLabel: (labelPrefix, spawnPos) => { const s = get(); const item = buildNewTextLabel(s.texts, labelPrefix, spawnPos); pushLevel3dCommand({ type: 'add-text', text: cloneSceneText3d(item), prevSelectedTextId: s.selectedId }); const texts = [...s.texts, item]; set({ texts, ...syncPrimarySelection([item.id], s.objects, s.lights, texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); return item; },
     spawnPrefab: (prefab, spawnPos) => {
       const s = get(); const inst = instantiatePrefabItems(prefab, s.groups, s.customAssets, spawnPos, s.snapEnabled, s.stepScale);
       const nextIds = [...inst.objects.map((o) => o.id), ...inst.lights.map((l) => l.id), ...inst.texts.map((t) => t.id)]; if (nextIds.length === 0) return { missingAssets: inst.missingAssets };
       const gb = cloneLevel3dGroups(s.groups); const ga = [...gb, inst.group]; const objects = [...s.objects, ...inst.objects]; const lights = [...s.lights, ...inst.lights]; const texts = [...s.texts, ...inst.texts];
       pushLevel3dCommand({ type: 'batch-add', objects: inst.objects.map(cloneSceneObject3d), lights: inst.lights.map(cloneSceneLight3d), texts: inst.texts.map(cloneSceneText3d), groupsBefore: gb, groupsAfter: ga, prevSelectedIds: [...s.selectedIds], nextSelectedIds: nextIds });
-      set({ objects, lights, texts, groups: ga, ...syncPrimarySelection(nextIds, objects, lights, texts, s.splines, s.scatters), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); return { missingAssets: inst.missingAssets };
+      set({ objects, lights, texts, groups: ga, ...syncPrimarySelection(nextIds, objects, lights, texts, s.splines, s.scatters, s.markers), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() }); return { missingAssets: inst.missingAssets };
     },
     duplicateSelected: () => applyBatch(buildDuplicateSelectedAction(get())),
     deleteSelected: () => applyBatch(buildDeleteSelectedAction(get())),
@@ -200,8 +244,8 @@ export const useLevel3dStore = create<Level3dState>((set, get) => {
     setSelectedUvTileScale: (v) => commitObjField('uvTileScale', Math.max(MIN_UV_TILE_SCALE, round3d(safeNumber3d(v, 2)))),
     setSelectedMinimapTag: (tag) => commitObjField('minimapTag', tag),
     requestCameraPreset: (preset) => set({ cameraRequest: { id: ++requestNonce, kind: 'preset', preset } }),
-    focusSelected: () => { const s = get(); const b = computeSelectionBounds(s.selectedIds, s.objects, s.lights, s.texts, s.splines, s.scatters); set({ cameraRequest: b ? { id: ++requestNonce, kind: 'focus', target: b.center, radius: b.radius } : { id: ++requestNonce, kind: 'preset', preset: 'iso' } }); },
-    undo: () => { const cmd = popLevel3dUndo(); if (!cmd) return; set((s) => ({ ...applyLevel3dCommand(s, cmd, 'undo'), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() })); },
-    redo: () => { const cmd = popLevel3dRedo(); if (!cmd) return; set((s) => ({ ...applyLevel3dCommand(s, cmd, 'redo'), selectedSplinePointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() })); },
+    focusSelected: () => { const s = get(); const b = computeSelectionBounds(s.selectedIds, s.objects, s.lights, s.texts, s.splines, s.scatters, s.markers); set({ cameraRequest: b ? { id: ++requestNonce, kind: 'focus', target: b.center, radius: b.radius } : { id: ++requestNonce, kind: 'preset', preset: 'iso' } }); },
+    undo: () => { const cmd = popLevel3dUndo(); if (!cmd) return; set((s) => ({ ...applyLevel3dCommand(s, cmd, 'undo'), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() })); },
+    redo: () => { const cmd = popLevel3dRedo(); if (!cmd) return; set((s) => ({ ...applyLevel3dCommand(s, cmd, 'redo'), selectedSplinePointIndex: null, selectedMarkerPointIndex: null, isDirty: true, ...getLevel3dHistoryFlags() })); },
   };
 });

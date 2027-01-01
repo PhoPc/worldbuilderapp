@@ -1,6 +1,7 @@
 import { Lock, RotateCcw, Trash2, Unlock } from 'lucide-react';
 import { SelectField } from '../../../shared/components/SelectField';
 import { useTranslation } from '../../../shared/i18n';
+import { Level3dMarkerInspector } from '../markers/Level3dMarkerInspector';
 import { isGroupLocked, isItemEffectivelyLocked } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import type { MinimapTag } from '../types';
@@ -32,6 +33,9 @@ export function Level3dInspectorPanel() {
   const selectedScatter = useLevel3dStore((state) =>
     state.scatters.find((item) => item.id === state.selectedScatterId) ?? null,
   );
+  const selectedMarker = useLevel3dStore((state) =>
+    state.markers.find((item) => item.id === state.selectedMarkerId) ?? null,
+  );
   const activeTool = useLevel3dStore((state) => state.activeTool);
   const textures = useLevel3dStore((state) => state.textures);
 
@@ -49,7 +53,7 @@ export function Level3dInspectorPanel() {
     return <Level3dMultiSelectInspector />;
   }
 
-  const activeItem = selectedLight ?? selectedText ?? selectedSpline ?? selectedScatter ?? selectedObject;
+  const activeItem = selectedLight ?? selectedText ?? selectedSpline ?? selectedScatter ?? selectedMarker ?? selectedObject;
   if (!activeItem) {
     if (activeTool === 'scatter') {
       return <Level3dScatterPanel />;
@@ -126,6 +130,17 @@ export function Level3dInspectorPanel() {
         {lockedBanner}
         <div className={locked ? 'pointer-events-none opacity-65' : ''}>
           <Level3dScatterPanel />
+        </div>
+      </div>
+    );
+  }
+
+  if (selectedMarker) {
+    return (
+      <div className="space-y-2">
+        {lockedBanner}
+        <div className={locked ? 'pointer-events-none opacity-65' : ''}>
+          <Level3dMarkerInspector marker={selectedMarker} />
         </div>
       </div>
     );

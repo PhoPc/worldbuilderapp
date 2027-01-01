@@ -26,6 +26,7 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
   const texts = useLevel3dStore((s) => s.texts);
   const splines = useLevel3dStore((s) => s.splines);
   const scatters = useLevel3dStore((s) => s.scatters);
+  const markers = useLevel3dStore((s) => s.markers);
   const groups = useLevel3dStore((s) => s.groups);
   const selectedIds = useLevel3dStore((s) => s.selectedIds);
   const toggleSelectItem = useLevel3dStore((s) => s.toggleSelectItem);
@@ -41,18 +42,18 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
   const renameItem = useLevel3dStore((s) => s.renameItem);
 
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
-  const totalCount = objects.length + lights.length + texts.length + splines.length + scatters.length;
+  const totalCount = objects.length + lights.length + texts.length + splines.length + scatters.length + markers.length;
 
   const allEntries = useMemo(
-    () => buildOutlinerEntries(objects, lights, texts, splines, scatters),
-    [lights, objects, scatters, splines, texts],
+    () => buildOutlinerEntries(objects, lights, texts, splines, scatters, markers),
+    [lights, markers, objects, scatters, splines, texts],
   );
 
   const normalizedQuery = query.trim().toLowerCase();
   const matchesFilter = (entry: OutlinerItemEntry): boolean => {
     if (filter !== 'all' && entry.kind !== filter) return false;
     if (!normalizedQuery) return true;
-    return entry.name.toLowerCase().includes(normalizedQuery);
+    return (entry.searchText ?? entry.name).toLowerCase().includes(normalizedQuery);
   };
 
   const canGroup = selectedIds.length > 0;
@@ -71,6 +72,7 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
   const filterTabs: ReadonlyArray<{ id: OutlinerFilter; label: string }> = [
     { id: 'all', label: t('outliner.filterAll') },
     { id: 'object', label: t('outliner.filterObjects') },
+    { id: 'marker', label: t('outliner.filterMarkers') },
     { id: 'spline', label: t('outliner.filterSplines') },
     { id: 'scatter', label: t('outliner.filterScatters') },
     { id: 'light', label: t('outliner.filterLights') },
@@ -139,11 +141,13 @@ export const Level3dOutlinerPanel = memo(function Level3dOutlinerPanel() {
             )}
           </div>
 
-          <div className="grid grid-cols-3 gap-1">
+          <div className="grid grid-cols-4 gap-1">
             {filterTabs.map((tab) => (
               <button
                 key={tab.id} type="button" onClick={() => setFilter(tab.id)}
                 className={`h-6 truncate rounded-[4px] border px-0.5 text-[9.5px] font-medium ${
+                  tab.id === 'all' ? 'col-span-2' : ''
+                } ${
                   filter === tab.id ? 'border-accent bg-accent-soft text-foreground' : 'border-border bg-surface text-muted hover:bg-hover hover:text-foreground'
                 }`}
               >

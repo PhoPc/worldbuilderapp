@@ -28,7 +28,7 @@ import {
 } from '../scene/text3dFontRegistry';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import type {
-  CustomAsset3d, EnvironmentLightingState, Level3dGroup, SceneLight3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d,
+  CustomAsset3d, EnvironmentLightingState, Level3dGroup, SceneLight3d, SceneMarker3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d,
 } from '../types';
 
 interface Level3dManifest extends ProjectManifestBase {
@@ -38,6 +38,7 @@ interface Level3dManifest extends ProjectManifestBase {
   texts?: SceneText3d[];
   splines?: SceneSpline3d[];
   scatters?: SceneScatter3d[];
+  markers?: SceneMarker3d[];
   groups?: Level3dGroup[];
   environment: EnvironmentLightingState;
   snapEnabled: boolean;
@@ -143,6 +144,7 @@ export async function serializeLevel3dProject(): Promise<{
     texts: s.texts,
     splines: s.splines,
     scatters: s.scatters,
+    markers: s.markers,
     groups: s.groups,
     environment: s.environment,
     snapEnabled: s.snapEnabled,
@@ -238,6 +240,9 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
   const restoredScatters = Array.isArray(manifest.scatters)
     ? manifest.scatters.map((sc) => ({ ...sc, ...normFlags(sc) }))
     : [];
+  const restoredMarkers: SceneMarker3d[] = Array.isArray(manifest.markers)
+    ? manifest.markers.map((m) => ({ ...m, ...normFlags(m) }))
+    : [];
 
   const restoredTexts = (manifest.texts ?? []).map((tx) => {
     // Legacy pre-Phase-A saves stored showOnMinimap: false by default without showOutline
@@ -258,6 +263,7 @@ export async function deserializeLevel3dProject(blob: Blob): Promise<{
     texts: restoredTexts,
     splines: restoredSplines,
     scatters: restoredScatters,
+    markers: restoredMarkers,
     groups: restoredGroups,
     environment: manifest.environment ?? { ...DEFAULT_ENVIRONMENT_LIGHTING },
     textures: restoredTextures,

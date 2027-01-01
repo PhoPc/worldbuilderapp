@@ -1,8 +1,10 @@
+import { applyMarkerCommand } from '../markers/markerStoreHelpers';
 import { clampVec3Scale, MIN_UV_TILE_SCALE } from '../primitives/primitiveGeometry';
 import type {
   EnvironmentLightingState,
   Level3dGroup,
   SceneLight3d,
+  SceneMarker3d,
   SceneObject3d,
   SceneScatter3d,
   SceneSpline3d,
@@ -126,6 +128,8 @@ export interface Level3dHistorySlice {
   selectedSplineId: string | null;
   scatters: SceneScatter3d[];
   selectedScatterId: string | null;
+  markers: SceneMarker3d[];
+  selectedMarkerId: string | null;
   selectedIds: string[];
   selectedId: string | null;
   groups: Level3dGroup[];
@@ -152,18 +156,18 @@ export function applyLevel3dCommand(
         : [...slice.objects, cloneSceneObject3d(command.object)];
     const rawIds =
       direction === 'undo' ? (command.prevSelectedId ? [command.prevSelectedId] : []) : [command.object.id];
-    return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts) };
+    return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts, slice.splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'remove-object') {
     if (direction === 'undo') {
       const objects = [...slice.objects];
       objects.splice(Math.min(command.index, objects.length), 0, cloneSceneObject3d(command.object));
       const rawIds = command.prevSelectedId ? [command.prevSelectedId] : [];
-      return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts) };
+      return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts, slice.splines, slice.scatters, slice.markers) };
     }
     const objects = slice.objects.filter((o) => o.id !== command.object.id);
     const rawIds = slice.selectedIds.filter((id) => id !== command.object.id);
-    return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts) };
+    return { objects, ...syncPrimarySelection(rawIds, objects, slice.lights, slice.texts, slice.splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'update-object') {
     const patch = direction === 'undo' ? command.before : command.after;
@@ -176,18 +180,18 @@ export function applyLevel3dCommand(
         : [...slice.lights, cloneSceneLight3d(command.light)];
     const rawIds =
       direction === 'undo' ? (command.prevSelectedLightId ? [command.prevSelectedLightId] : []) : [command.light.id];
-    return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts) };
+    return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts, slice.splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'remove-light') {
     if (direction === 'undo') {
       const lights = [...slice.lights];
       lights.splice(Math.min(command.index, lights.length), 0, cloneSceneLight3d(command.light));
       const rawIds = command.prevSelectedLightId ? [command.prevSelectedLightId] : [];
-      return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts) };
+      return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts, slice.splines, slice.scatters, slice.markers) };
     }
     const lights = slice.lights.filter((l) => l.id !== command.light.id);
     const rawIds = slice.selectedIds.filter((id) => id !== command.light.id);
-    return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts) };
+    return { lights, ...syncPrimarySelection(rawIds, slice.objects, lights, slice.texts, slice.splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'update-light') {
     const patch = direction === 'undo' ? command.before : command.after;
@@ -200,18 +204,18 @@ export function applyLevel3dCommand(
         : [...slice.texts, cloneSceneText3d(command.text)];
     const rawIds =
       direction === 'undo' ? (command.prevSelectedTextId ? [command.prevSelectedTextId] : []) : [command.text.id];
-    return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts) };
+    return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts, slice.splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'remove-text') {
     if (direction === 'undo') {
       const texts = [...slice.texts];
       texts.splice(Math.min(command.index, texts.length), 0, cloneSceneText3d(command.text));
       const rawIds = command.prevSelectedTextId ? [command.prevSelectedTextId] : [];
-      return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts) };
+      return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts, slice.splines, slice.scatters, slice.markers) };
     }
     const texts = slice.texts.filter((t) => t.id !== command.text.id);
     const rawIds = slice.selectedIds.filter((id) => id !== command.text.id);
-    return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts) };
+    return { texts, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, texts, slice.splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'update-text') {
     const patch = direction === 'undo' ? command.before : command.after;
@@ -222,18 +226,18 @@ export function applyLevel3dCommand(
       ? slice.splines.filter((s) => s.id !== command.spline.id)
       : [...slice.splines, cloneSceneSpline3d(command.spline)];
     const rawIds = direction === 'undo' ? (command.prevSelectedId ? [command.prevSelectedId] : []) : [command.spline.id];
-    return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines) };
+    return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'remove-spline') {
     if (direction === 'undo') {
       const splines = [...slice.splines];
       splines.splice(Math.min(command.index, splines.length), 0, cloneSceneSpline3d(command.spline));
       const rawIds = command.prevSelectedId ? [command.prevSelectedId] : [];
-      return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines) };
+      return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines, slice.scatters, slice.markers) };
     }
     const splines = slice.splines.filter((s) => s.id !== command.spline.id);
     const rawIds = slice.selectedIds.filter((id) => id !== command.spline.id);
-    return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines) };
+    return { splines, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, splines, slice.scatters, slice.markers) };
   }
   if (command.type === 'update-spline') {
     const patch = direction === 'undo' ? command.before : command.after;
@@ -244,22 +248,26 @@ export function applyLevel3dCommand(
       ? slice.scatters.filter((s) => s.id !== command.scatter.id)
       : [...slice.scatters, cloneSceneScatter3d(command.scatter)];
     const rawIds = direction === 'undo' ? (command.prevSelectedId ? [command.prevSelectedId] : []) : [command.scatter.id];
-    return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters) };
+    return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters, slice.markers) };
   }
   if (command.type === 'remove-scatter') {
     if (direction === 'undo') {
       const scatters = [...slice.scatters];
       scatters.splice(Math.min(command.index, scatters.length), 0, cloneSceneScatter3d(command.scatter));
       const rawIds = command.prevSelectedId ? [command.prevSelectedId] : [];
-      return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters) };
+      return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters, slice.markers) };
     }
     const scatters = slice.scatters.filter((s) => s.id !== command.scatter.id);
     const rawIds = slice.selectedIds.filter((id) => id !== command.scatter.id);
-    return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters) };
+    return { scatters, ...syncPrimarySelection(rawIds, slice.objects, slice.lights, slice.texts, slice.splines, scatters, slice.markers) };
   }
   if (command.type === 'update-scatter') {
     const patch = direction === 'undo' ? command.before : command.after;
     return { scatters: slice.scatters.map((s) => (s.id === command.scatterId ? { ...s, ...normalizeScatterPatch(patch) } : s)) };
+  }
+  if (command.type === 'add-marker' || command.type === 'remove-marker' || command.type === 'update-marker') {
+    const res = applyMarkerCommand(slice.markers, slice.selectedIds, command, direction);
+    return { markers: res.markers, ...syncPrimarySelection(res.rawIds, slice.objects, slice.lights, slice.texts, slice.splines, slice.scatters, res.markers) };
   }
   return { environment: { ...(direction === 'undo' ? command.before : command.after) } };
 }

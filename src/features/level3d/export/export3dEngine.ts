@@ -23,7 +23,7 @@ import { appendScattersToExportScene } from '../scatter/scatterExportHelper';
 import { buildFinalSplineGeometry } from '../primitives/splineCsgEngine';
 import { get3dTexture } from '../textures/texture3dRegistry';
 import type {
-  CustomAsset3d, EnvironmentLightingState, SceneLight3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d,
+  CustomAsset3d, EnvironmentLightingState, SceneLight3d, SceneMarker3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d,
 } from '../types';
 
 const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
@@ -219,6 +219,7 @@ export function buildSceneLayoutJson(
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
   scatters: readonly SceneScatter3d[] = [],
+  markers: readonly SceneMarker3d[] = [],
 ): string {
   const payload = {
     schemaVersion: 1,
@@ -232,6 +233,7 @@ export function buildSceneLayoutJson(
     texts,
     splines,
     scatters,
+    markers,
     customAssets: customAssets.map((asset) => ({
       id: asset.id,
       name: asset.name,

@@ -3,7 +3,7 @@ import { Modal } from '../../../shared/components/Modal';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
 import { sanitizeExportBaseName, triggerFileDownload } from '../export/export3dEngine';
-import { filterVisibleObjects, filterVisibleScatters, filterVisibleSplines, filterVisibleTexts } from '../store/level3dGroupHelpers';
+import { filterVisibleMarkers, filterVisibleObjects, filterVisibleScatters, filterVisibleSplines, filterVisibleTexts } from '../store/level3dGroupHelpers';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import { MinimapCameraColumn } from './MinimapCameraColumn';
 import { computeSceneElevationRange } from './minimapCamera';
@@ -29,12 +29,14 @@ export function ExportMinimapModal() {
   const texts = useLevel3dStore((state) => state.texts);
   const splines = useLevel3dStore((state) => state.splines);
   const scatters = useLevel3dStore((state) => state.scatters);
+  const markers = useLevel3dStore((state) => state.markers);
   const groups = useLevel3dStore((state) => state.groups);
 
   const visibleObjects = useMemo(() => filterVisibleObjects(objects, groups), [objects, groups]);
   const visibleTexts = useMemo(() => filterVisibleTexts(texts, groups), [texts, groups]);
   const visibleSplines = useMemo(() => filterVisibleSplines(splines, groups), [splines, groups]);
   const visibleScatters = useMemo(() => filterVisibleScatters(scatters, groups), [scatters, groups]);
+  const visibleMarkers = useMemo(() => filterVisibleMarkers(markers, groups), [markers, groups]);
 
   const [settings, setSettings] = useState<MinimapSettings>(() =>
     createDefaultMinimapSettings('level'),
@@ -71,7 +73,7 @@ export function ExportMinimapModal() {
     setIsRendering(true);
 
     const timer = window.setTimeout(() => {
-      void renderMinimapOutput(visibleObjects, settings, visibleTexts, visibleSplines, visibleScatters)
+      void renderMinimapOutput(visibleObjects, settings, visibleTexts, visibleSplines, visibleScatters, visibleMarkers)
         .then((next) => {
           if (reqIdRef.current !== reqId) {
             URL.revokeObjectURL(next.previewUrl);
@@ -91,7 +93,7 @@ export function ExportMinimapModal() {
     }, PREVIEW_DEBOUNCE_MS);
 
     return () => window.clearTimeout(timer);
-  }, [isOpen, visibleObjects, visibleTexts, visibleSplines, visibleScatters, settings, refreshTick, revokePreview, showToast, t]);
+  }, [isOpen, visibleObjects, visibleTexts, visibleSplines, visibleScatters, visibleMarkers, settings, refreshTick, revokePreview, showToast, t]);
 
   useEffect(
     () => () => {

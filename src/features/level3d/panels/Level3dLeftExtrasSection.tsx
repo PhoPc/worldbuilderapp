@@ -1,5 +1,6 @@
 import { BrickWall, DoorOpen, Fence, Route, SquareDashed, Trees } from 'lucide-react';
 import { useTranslation } from '../../../shared/i18n';
+import { Level3dLeftTacticalSection } from '../markers/Level3dLeftTacticalSection';
 import { LEVEL3D_DND_MIME } from '../scene/viewportDropHelper';
 import { useLevel3dStore } from '../store/useLevel3dStore';
 import type { CutoutPresetKind, SplineMode } from '../types';
@@ -95,6 +96,8 @@ export function Level3dLeftExtrasSection() {
           <span>{t('scatter.brushBtn')}</span>
         </button>
       </section>
+
+      <Level3dLeftTacticalSection />
     </>
   );
 }

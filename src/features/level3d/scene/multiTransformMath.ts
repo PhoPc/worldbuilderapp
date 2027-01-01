@@ -1,13 +1,15 @@
 import * as THREE from 'three';
+import { computeMarkerCenter } from '../markers/markerStoreHelpers';
 import { clampScale3d } from '../primitives/primitiveGeometry';
 import { computeSplineCenter } from '../splines/splineMeshEngine';
 import type { BatchItemPatch } from '../store/level3dHistory';
-import type { SceneItemKind, SceneLight3d, SceneObject3d, SceneSpline3d, SceneText3d, Vec3 } from '../types';
+import type { SceneItemKind, SceneLight3d, SceneMarker3d, SceneObject3d, SceneSpline3d, SceneText3d, Vec3 } from '../types';
 
 export interface MultiDragItemSnapshot {
   id: string;
   kind: SceneItemKind;
-  before: { position: Vec3; rotation: Vec3; scale?: Vec3; points?: Vec3[] };
+  markerKind?: SceneMarker3d['kind'];
+  before: { position: Vec3; rotation: Vec3; scale?: Vec3; points?: Vec3[]; rotationY?: number };
   initialPos: THREE.Vector3;
   initialQuat: THREE.Quaternion;
   initialScale: THREE.Vector3;
@@ -42,12 +44,14 @@ export function computeCommonPivotCenter(
   lights: readonly SceneLight3d[],
   texts: readonly SceneText3d[],
   splines: readonly SceneSpline3d[] = [],
+  markers: readonly SceneMarker3d[] = [],
 ): THREE.Vector3 {
   tmpBox.makeEmpty();
   const objById = new Map(objects.map((o) => [o.id, o]));
   const lightById = new Map(lights.map((l) => [l.id, l]));
   const textById = new Map(texts.map((t) => [t.id, t]));
   const splineById = new Map(splines.map((s) => [s.id, s]));
+  const markerById = new Map(markers.map((m) => [m.id, m]));
 
   for (const id of ids) {
     const node = objectMap.get(id);
@@ -65,6 +69,13 @@ export function computeCommonPivotCenter(
     } else if (splineById.has(id)) {
       const sp = splineById.get(id)!;
       for (const p of sp.points) tmpBox.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
+    } else if (markerById.has(id)) {
+      const mk = markerById.get(id)!;
+      if (mk.kind === 'spawn' || mk.kind === 'trigger') {
+        tmpBox.expandByPoint(new THREE.Vector3(mk.position.x, mk.position.y, mk.position.z));
+      } else {
+        for (const p of mk.points) tmpBox.expandByPoint(new THREE.Vector3(p.x, p.y, p.z));
+      }
     }
   }
 
@@ -79,6 +90,7 @@ export function captureMultiDragSnapshots(
   lights: readonly SceneLight3d[],
   texts: readonly SceneText3d[],
   splines: readonly SceneSpline3d[] = [],
+  markers: readonly SceneMarker3d[] = [],
 ): MultiDragItemSnapshot[] {
   const snapshots: MultiDragItemSnapshot[] = [];
   const idSet = new Set(ids);
@@ -125,6 +137,36 @@ export function captureMultiDragSnapshots(
       initialPoints: spline.points.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
     });
   }
+  for (const m of markers) {
+    if (!idSet.has(m.id)) continue;
+    if (m.kind === 'spawn') {
+      snapshots.push({
+        id: m.id, kind: 'marker', markerKind: 'spawn',
+        before: { position: { ...m.position }, rotation: { x: 0, y: m.rotationY, z: 0 }, rotationY: m.rotationY },
+        initialPos: new THREE.Vector3(m.position.x, m.position.y, m.position.z),
+        initialQuat: degEulerToQuat({ x: 0, y: m.rotationY, z: 0 }),
+        initialScale: new THREE.Vector3(1, 1, 1),
+      });
+    } else if (m.kind === 'trigger') {
+      snapshots.push({
+        id: m.id, kind: 'marker', markerKind: 'trigger',
+        before: { position: { ...m.position }, rotation: { ...m.rotation }, scale: { ...m.scale } },
+        initialPos: new THREE.Vector3(m.position.x, m.position.y, m.position.z),
+        initialQuat: degEulerToQuat(m.rotation),
+        initialScale: new THREE.Vector3(m.scale.x, m.scale.y, m.scale.z),
+      });
+    } else {
+      const c = computeMarkerCenter(m);
+      snapshots.push({
+        id: m.id, kind: 'marker', markerKind: m.kind,
+        before: { position: c, rotation: { x: 0, y: 0, z: 0 }, points: m.points.map((p) => ({ ...p })) },
+        initialPos: new THREE.Vector3(c.x, c.y, c.z),
+        initialQuat: new THREE.Quaternion(),
+        initialScale: new THREE.Vector3(1, 1, 1),
+        initialPoints: m.points.map((p) => new THREE.Vector3(p.x, p.y, p.z)),
+      });
+    }
+  }
   return snapshots;
 }
 
@@ -146,7 +188,7 @@ export function applyMultiPivotDelta(
   }
 
   for (const snap of snapshots) {
-    if (snap.kind === 'spline' && snap.initialPoints) {
+    if ((snap.kind === 'spline' || snap.kind === 'marker') && snap.initialPoints) {
       const nextPoints: Vec3[] = snap.initialPoints.map((pt) => {
         if (mode === 'translate') {
           tmpNextPos.copy(pt).add(deltaPos);
@@ -161,7 +203,8 @@ export function applyMultiPivotDelta(
         }
         return { x: round3(tmpNextPos.x), y: round3(tmpNextPos.y), z: round3(tmpNextPos.z) };
       });
-      patches.push({ kind: 'spline', id: snap.id, before: { points: snap.before.points }, after: { points: nextPoints } });
+      if (snap.kind === 'spline') patches.push({ kind: 'spline', id: snap.id, before: { points: snap.before.points }, after: { points: nextPoints } });
+      else patches.push({ kind: 'marker', id: snap.id, before: { points: snap.before.points }, after: { points: nextPoints } });
       continue;
     }
 
@@ -172,6 +215,7 @@ export function applyMultiPivotDelta(
       if (node) { node.position.copy(tmpNextPos); node.updateMatrixWorld(true); }
       if (snap.kind === 'object') patches.push({ kind: 'object', id: snap.id, before: { position: snap.before.position }, after: { position } });
       else if (snap.kind === 'light') patches.push({ kind: 'light', id: snap.id, before: { position: snap.before.position }, after: { position } });
+      else if (snap.kind === 'marker') patches.push({ kind: 'marker', id: snap.id, before: { position: snap.before.position }, after: { position } });
       else patches.push({ kind: 'text', id: snap.id, before: { position: snap.before.position }, after: { position } });
       continue;
     }
@@ -184,6 +228,8 @@ export function applyMultiPivotDelta(
       if (node) { node.position.copy(tmpNextPos); node.quaternion.copy(tmpNextQuat); node.updateMatrixWorld(true); }
       if (snap.kind === 'object') patches.push({ kind: 'object', id: snap.id, before: { position: snap.before.position, rotation: snap.before.rotation }, after: { position, rotation } });
       else if (snap.kind === 'light') patches.push({ kind: 'light', id: snap.id, before: { position: snap.before.position, rotation: snap.before.rotation }, after: { position, rotation } });
+      else if (snap.kind === 'marker' && snap.markerKind === 'spawn') patches.push({ kind: 'marker', id: snap.id, before: { position: snap.before.position, rotationY: snap.before.rotationY }, after: { position, rotationY: rotation.y } });
+      else if (snap.kind === 'marker') patches.push({ kind: 'marker', id: snap.id, before: { position: snap.before.position, rotation: snap.before.rotation }, after: { position, rotation } });
       else patches.push({ kind: 'text', id: snap.id, before: { position: snap.before.position, rotation: snap.before.rotation }, after: { position, rotation } });
       continue;
     }
@@ -195,9 +241,10 @@ export function applyMultiPivotDelta(
     );
     const position: Vec3 = { x: round3(tmpNextPos.x), y: round3(tmpNextPos.y), z: round3(tmpNextPos.z) };
     if (node) node.position.copy(tmpNextPos);
-    if (snap.kind === 'light') {
+    if (snap.kind === 'light' || (snap.kind === 'marker' && snap.markerKind === 'spawn')) {
       if (node) node.updateMatrixWorld(true);
-      patches.push({ kind: 'light', id: snap.id, before: { position: snap.before.position }, after: { position } });
+      if (snap.kind === 'light') patches.push({ kind: 'light', id: snap.id, before: { position: snap.before.position }, after: { position } });
+      else patches.push({ kind: 'marker', id: snap.id, before: { position: snap.before.position }, after: { position } });
       continue;
     }
     const scale: Vec3 = {
@@ -207,6 +254,7 @@ export function applyMultiPivotDelta(
     };
     if (node) { node.scale.set(scale.x, scale.y, scale.z); node.updateMatrixWorld(true); }
     if (snap.kind === 'object') patches.push({ kind: 'object', id: snap.id, before: { position: snap.before.position, scale: snap.before.scale }, after: { position, scale } });
+    else if (snap.kind === 'marker') patches.push({ kind: 'marker', id: snap.id, before: { position: snap.before.position, scale: snap.before.scale }, after: { position, scale } });
     else patches.push({ kind: 'text', id: snap.id, before: { position: snap.before.position, scale: snap.before.scale }, after: { position, scale } });
   }
   return patches;

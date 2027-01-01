@@ -35,6 +35,11 @@ export function ShadowMapSync() {
     scheduleShadowUpdate(useLevel3dStore.getState().lights);
 
     const unsubscribe = useLevel3dStore.subscribe((state, prev) => {
+      const onlyMarkersSelected =
+        state.selectedIds.length > 0 &&
+        state.selectedIds.every((id) => state.markers.some((m) => m.id === id));
+      const dragChangedForShadow =
+        state.isDraggingTransform !== prev.isDraggingTransform && !onlyMarkersSelected;
       if (
         state.objects !== prev.objects ||
         state.lights !== prev.lights ||
@@ -42,7 +47,7 @@ export function ShadowMapSync() {
         state.scatters !== prev.scatters ||
         state.groups !== prev.groups ||
         state.environment !== prev.environment ||
-        state.isDraggingTransform !== prev.isDraggingTransform
+        dragChangedForShadow
       ) {
         scheduleShadowUpdate(state.lights);
       }

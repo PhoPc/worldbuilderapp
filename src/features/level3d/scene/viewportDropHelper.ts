@@ -9,7 +9,8 @@ type DragItemPayload =
   | { type: 'primitive'; kind: PrimitiveKind; label: string }
   | { type: 'cutout'; preset: CutoutPresetKind; label: string }
   | { type: 'light'; kind: LightKind; label: string }
-  | { type: 'text'; label: string };
+  | { type: 'text'; label: string }
+  | { type: 'marker'; kind: 'spawn' | 'trigger'; label: string };
 
 export interface ViewportDropHandlers {
   snapEnabled: boolean;
@@ -19,6 +20,8 @@ export interface ViewportDropHandlers {
   addCutout: (preset: CutoutPresetKind, label: string, pos?: Vec3) => void;
   addLight: (kind: LightKind, label: string, pos?: Vec3) => void;
   addTextLabel: (label: string, pos?: Vec3) => void;
+  addSpawnMarker: (label: string, role?: 'player' | 'enemy' | 'npc' | 'objective', pos?: Vec3) => void;
+  addTriggerMarker: (label: string, pos?: Vec3) => void;
   addCustomObjectInstance: (assetId: string, pos?: Vec3) => void;
   spawnPrefab: (prefab: Prefab3d, pos?: Vec3) => { missingAssets: string[] };
   onMissingPrefabAssets: (names: string[]) => void;
@@ -46,6 +49,8 @@ export function handleViewportDrop(
     addCutout,
     addLight,
     addTextLabel,
+    addSpawnMarker,
+    addTriggerMarker,
     addCustomObjectInstance,
     spawnPrefab,
     onMissingPrefabAssets,
@@ -97,6 +102,10 @@ export function handleViewportDrop(
     else if (payload.type === 'cutout') addCutout(payload.preset, payload.label, pos);
     else if (payload.type === 'light') addLight(payload.kind, payload.label, pos);
     else if (payload.type === 'text') addTextLabel(payload.label, pos);
+    else if (payload.type === 'marker') {
+      if (payload.kind === 'spawn') addSpawnMarker(payload.label, 'player', pos);
+      else addTriggerMarker(payload.label, pos);
+    }
   } catch {
     // Ignore malformed drag payload
   }
