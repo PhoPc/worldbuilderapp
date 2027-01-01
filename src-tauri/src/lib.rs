@@ -6,7 +6,7 @@ use tauri::ipc::{InvokeBody, Request, Response};
 const MAX_FILE_BYTES: u64 = 250 * 1024 * 1024;
 const ALLOWED_EXTENSIONS: &[&str] = &[
     "wb2d", "wb3d", "png", "jpg", "jpeg", "webp", "svg", "glb", "gltf", "obj", "json", "ttf",
-    "otf", "woff2",
+    "otf", "woff2", "zip", "gd", "cs", "txt",
 ];
 
 fn hex_val(byte: u8) -> Option<u8> {

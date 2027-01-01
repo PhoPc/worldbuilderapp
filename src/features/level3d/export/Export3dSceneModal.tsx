@@ -19,6 +19,9 @@ import {
   sanitizeExportBaseName,
   triggerFileDownload,
 } from './export3dEngine';
+import { exportEnginePackageToFolder, exportEnginePackageZip } from './enginePackageExporter';
+import { EnginePackageTab } from './EnginePackageTab';
+import type { EnginePackageOptions } from './enginePackageTypes';
 
 export function Export3dSceneModal() {
   const { t } = useTranslation();
@@ -45,6 +48,7 @@ export function Export3dSceneModal() {
   const visibleScatters = useMemo(() => filterVisibleScatters(scatters, groups), [scatters, groups]);
   const visibleMarkers = useMemo(() => filterVisibleMarkers(markers, groups), [markers, groups]);
 
+  const [tab, setTab] = useState<'single' | 'package'>('single');
   const [fileName, setFileName] = useState('level-export');
   const [includeJson, setIncludeJson] = useState(true);
   const [isExporting, setIsExporting] = useState(false);
@@ -81,8 +85,52 @@ export function Export3dSceneModal() {
     }
   };
 
+  const emptyScene = exportableObjects.length === 0 && visibleSplines.length === 0 && visibleScatters.length === 0;
+
+  const pkgInput = (options: EnginePackageOptions) => ({
+    projectName, options, objects: visibleObjects, exportableObjects,
+    lights: visibleLights, texts: visibleTexts, splines: visibleSplines,
+    scatters: visibleScatters, markers: visibleMarkers, environment,
+  });
+
+  const handleExportZip = async (options: EnginePackageOptions) => {
+    setIsExporting(true);
+    try {
+      const savedName = await exportEnginePackageZip(pkgInput(options));
+      if (savedName) { showToast(t('export3d.exportedNotice', { fileName: savedName })); closeModal(); }
+    } catch { showToast(t('export3d.exportError')); }
+    finally { setIsExporting(false); }
+  };
+
+  const handleExportFolder = async (options: EnginePackageOptions) => {
+    setIsExporting(true);
+    try {
+      const folder = await exportEnginePackageToFolder(pkgInput(options));
+      if (folder) { showToast(t('export3d.pkgFolderExported', { folder })); closeModal(); }
+    } catch { showToast(t('export3d.exportError')); }
+    finally { setIsExporting(false); }
+  };
+
   return (
-    <Modal isOpen={isOpen} title={t('export3d.title')} onClose={closeModal} maxWidthClass="max-w-md">
+    <Modal isOpen={isOpen} title={t('export3d.title')} onClose={closeModal} maxWidthClass="max-w-lg">
+      <div className="space-y-3.5">
+        <div className="grid grid-cols-2 gap-1 rounded-[5px] border border-border bg-input p-1">
+          <button type="button" onClick={() => setTab('single')} className={`h-7 rounded-[4px] text-xs font-medium ${tab === 'single' ? 'bg-panel text-foreground shadow-sm border border-border-strong' : 'text-muted hover:text-foreground'}`}>
+            {t('export3d.tabSingle')}
+          </button>
+          <button type="button" onClick={() => setTab('package')} className={`h-7 rounded-[4px] text-xs font-medium ${tab === 'package' ? 'bg-panel text-foreground shadow-sm border border-border-strong' : 'text-muted hover:text-foreground'}`}>
+            {t('export3d.tabPackage')}
+          </button>
+        </div>
+
+        {tab === 'package' ? (
+          <EnginePackageTab
+            baseName={fileName} onBaseNameChange={setFileName} disabled={emptyScene}
+            isExporting={isExporting} onCancel={closeModal}
+            onExportZip={(opts) => void handleExportZip(opts)}
+            onExportFolder={(opts) => void handleExportFolder(opts)}
+          />
+        ) : (
       <div className="space-y-4">
         <div className="flex items-start gap-3 rounded-[5px] border border-border bg-surface p-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px] bg-accent-soft text-accent">
@@ -139,7 +187,7 @@ export function Export3dSceneModal() {
           </button>
           <button
             type="button"
-            disabled={isExporting || (exportableObjects.length === 0 && visibleSplines.length === 0 && visibleScatters.length === 0)}
+            disabled={isExporting || emptyScene}
             onClick={() => void handleExport()}
             className="flex h-8 items-center gap-1.5 rounded-[4px] bg-accent px-3.5 text-xs font-semibold text-accent-foreground hover:bg-accent-hover disabled:opacity-50"
           >
@@ -151,6 +199,8 @@ export function Export3dSceneModal() {
             <span>{isExporting ? t('export3d.exporting') : t('export3d.exportButton')}</span>
           </button>
         </div>
+      </div>
+        )}
       </div>
     </Modal>
   );

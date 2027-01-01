@@ -21,7 +21,7 @@ export function AboutModal() {
             <h3 className="text-base font-bold text-foreground">{t('app.title')}</h3>
             <p className="text-[11px] text-muted">{t('app.subtitle')}</p>
             <span className="mt-1 inline-block rounded-[3px] border border-accent/40 bg-accent-soft px-1.5 py-0.5 font-mono text-[10px] font-semibold text-accent">
-              v1.1.0
+              v1.2.0
             </span>
           </div>
         </div>

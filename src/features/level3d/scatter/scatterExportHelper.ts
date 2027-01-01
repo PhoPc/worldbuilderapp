@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { GlbNameRegistry } from '../export/engineGlbHelpers';
 import { projectWorldXZ, type MinimapProjection } from '../minimap/minimapSvgBuilder';
 import type { MinimapSettings } from '../minimap/minimapTypes';
 import { buildScatterInstancedParts } from './scatterGeometry';
@@ -25,6 +26,8 @@ export function appendScattersToExportScene(
   scatters: readonly SceneScatter3d[],
   tempGeometries: THREE.BufferGeometry[],
   tempMaterials: THREE.Material[],
+  addGodotCollisionSuffixes = false,
+  nameRegistry?: GlbNameRegistry,
 ): void {
   for (const layer of scatters) {
     if (layer.instances.length === 0) continue;
@@ -35,11 +38,12 @@ export function appendScattersToExportScene(
       layer.colorTint || '#ffffff',
     );
     const group = new THREE.Group();
-    group.name = layer.name;
+    group.name = nameRegistry ? nameRegistry.allocateGroupName(layer.name) : layer.name;
     for (const part of parts) {
       tempGeometries.push(part.geometry);
       tempMaterials.push(part.material);
     }
+    const shouldCol = addGodotCollisionSuffixes && Boolean(layer.enableCollision);
     for (let i = 0; i < layer.instances.length; i += 1) {
       const inst = layer.instances[i]!;
       scratchEuler.set(
@@ -48,8 +52,11 @@ export function appendScattersToExportScene(
         THREE.MathUtils.degToRad(inst.tiltZ),
         'YXZ',
       );
-      for (const part of parts) {
+      for (let pIdx = 0; pIdx < parts.length; pIdx += 1) {
+        const part = parts[pIdx]!;
         const mesh = new THREE.Mesh(part.geometry, part.material);
+        const leafBase = parts.length > 1 ? `${layer.name}_${i}_p${pIdx}` : `${layer.name}_${i}`;
+        mesh.name = nameRegistry ? nameRegistry.allocateLeafMeshName(leafBase, shouldCol) : leafBase;
         mesh.position.set(inst.position.x, inst.position.y, inst.position.z);
         mesh.quaternion.setFromEuler(scratchEuler);
         const s = Math.max(0.05, inst.scale);

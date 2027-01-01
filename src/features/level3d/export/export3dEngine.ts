@@ -25,6 +25,8 @@ import { get3dTexture } from '../textures/texture3dRegistry';
 import type {
   CustomAsset3d, EnvironmentLightingState, SceneLight3d, SceneMarker3d, SceneObject3d, SceneScatter3d, SceneSpline3d, SceneText3d,
 } from '../types';
+import { applyLeafMeshNames, createGlbNameRegistry } from './engineGlbHelpers';
+import type { GlbExportOptions } from './enginePackageTypes';
 
 const DEFAULT_GREYBOX_COLOR = '#9aa5b4';
 
@@ -33,12 +35,15 @@ async function buildCleanExportScene(
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
   scatters: readonly SceneScatter3d[] = [],
+  options?: GlbExportOptions,
 ): Promise<{
   scene: THREE.Scene;
   tempGeometries: THREE.BufferGeometry[];
   tempMaterials: THREE.Material[];
   tempTextures: THREE.Texture[];
 }> {
+  const addCol = Boolean(options?.addGodotCollisionSuffixes);
+  const names = createGlbNameRegistry();
   const scene = new THREE.Scene();
   scene.name = 'WorldBuilderLevel3D';
   const tempGeometries: THREE.BufferGeometry[] = [];
@@ -59,7 +64,7 @@ async function buildCleanExportScene(
     if (obj.kind === 'custom') {
       const instance = createCustomObjectInstance(obj.customAssetId);
       if (!instance) continue;
-      instance.name = obj.name;
+      applyLeafMeshNames(instance, obj.name, addCol, names);
       instance.position.set(obj.position.x, obj.position.y, obj.position.z);
       instance.rotation.set(rx, ry, rz);
       instance.scale.set(sx, sy, sz);
@@ -129,7 +134,7 @@ async function buildCleanExportScene(
     tempMaterials.push(material);
 
     const mesh = new THREE.Mesh(geometry, material);
-    mesh.name = obj.name;
+    mesh.name = names.allocateLeafMeshName(obj.name, addCol);
     mesh.position.set(obj.position.x, obj.position.y, obj.position.z);
     mesh.rotation.set(rx, ry, rz);
     mesh.scale.set(sx, sy, sz);
@@ -147,7 +152,7 @@ async function buildCleanExportScene(
       alphaTest: 0.04,
     });
     const textMesh = new THREE.Mesh(geo, mat);
-    textMesh.name = item.name;
+    textMesh.name = names.allocateLeafMeshName(item.name, false);
     textMesh.position.set(item.position.x, item.position.y, item.position.z);
     textMesh.rotation.set(
       THREE.MathUtils.degToRad(item.rotation.x),
@@ -177,13 +182,13 @@ async function buildCleanExportScene(
       side: sp.mode === 'road' ? THREE.DoubleSide : THREE.FrontSide,
     });
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.name = sp.name;
+    mesh.name = names.allocateLeafMeshName(sp.name, addCol);
     mesh.userData = { id: sp.id, kind: 'spline', mode: sp.mode };
     tempGeometries.push(geo);
     tempMaterials.push(mat);
     scene.add(mesh);
   }
-  if (scatters.length > 0) appendScattersToExportScene(scene, scatters, tempGeometries, tempMaterials);
+  if (scatters.length > 0) appendScattersToExportScene(scene, scatters, tempGeometries, tempMaterials, addCol, names);
 
   return { scene, tempGeometries, tempMaterials, tempTextures };
 }
@@ -193,8 +198,9 @@ export async function exportSceneToGlb(
   texts: readonly SceneText3d[] = [],
   splines: readonly SceneSpline3d[] = [],
   scatters: readonly SceneScatter3d[] = [],
+  options?: GlbExportOptions,
 ): Promise<Blob> {
-  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts, splines, scatters);
+  const { scene, tempGeometries, tempMaterials, tempTextures } = await buildCleanExportScene(objects, texts, splines, scatters, options);
   const exporter = new GLTFExporter();
 
   try {

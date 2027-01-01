@@ -34,6 +34,7 @@ export interface DesktopAPI {
     existingPath?: string | null;
     forceSaveAs?: boolean;
   }) => Promise<DesktopSaveFileResult | null>;
+  writeFileAtPath: (filePath: string, data: ArrayBuffer | Uint8Array) => Promise<void>;
 }
 
 function extractFileName(filePath: string, fallback = ''): string {
@@ -124,6 +125,14 @@ const tauriDesktopApi: DesktopAPI = {
       filePath: targetPath,
       fileName: extractFileName(targetPath, suggestedName),
     };
+  },
+  async writeFileAtPath(filePath, data) {
+    const bytes = data instanceof Uint8Array ? data : new Uint8Array(data);
+    await invoke<number>('write_validated_file', bytes, {
+      headers: {
+        'x-file-path': encodeURIComponent(filePath),
+      },
+    });
   },
 };
 
