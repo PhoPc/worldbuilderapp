@@ -1,4 +1,5 @@
 import type { CanvasPoint, DirtyRect } from '../types';
+import { getSymmetricPoints, type SymmetryMode } from '../cartography/symmetryMath';
 import { stampDab, type DabOptions } from './brushDab';
 import { getTintedBrushCanvas } from './customBrushRegistry';
 import { clampDirtyRect, ensureRasterCanvas, getRasterDimensions } from './rasterRegistry';
@@ -8,6 +9,7 @@ export interface StrokeOptions extends DabOptions {
   layerId: string;
   opacity: number; // 0..100
   textureId: string;
+  symmetryMode?: SymmetryMode;
 }
 
 export interface CompletedStrokePatch {
@@ -19,6 +21,8 @@ export interface CompletedStrokePatch {
 
 interface ActiveStrokeState {
   options: StrokeOptions;
+  width: number;
+  height: number;
   targetCtx: CanvasRenderingContext2D;
   lastPoint: CanvasPoint;
   pattern: CanvasPattern | null;
@@ -127,6 +131,8 @@ export function beginStroke(options: StrokeOptions, start: CanvasPoint): boolean
 
   const state: ActiveStrokeState = {
     options: { ...options, size: Math.max(1, options.size) },
+    width,
+    height,
     targetCtx,
     lastPoint: { ...start },
     pattern,
@@ -138,16 +144,14 @@ export function beginStroke(options: StrokeOptions, start: CanvasPoint): boolean
   };
   activeStroke = state;
 
-  stampDab(strokeCtx, state.options, start.x, start.y, pattern, customBrushCanvas);
   const pad = Math.ceil(state.options.size / 2) + 2;
-  const rect: DirtyRect = {
-    x: start.x - pad,
-    y: start.y - pad,
-    width: pad * 2,
-    height: pad * 2,
-  };
-  expandDirtyBounds(state, rect);
-  compositeDirtyRect(state, rect);
+  const symPoints = getSymmetricPoints(start, width, height, state.options.symmetryMode ?? 'off');
+  for (const pt of symPoints) {
+    stampDab(strokeCtx, state.options, pt.x, pt.y, pattern, customBrushCanvas);
+    const rect: DirtyRect = { x: pt.x - pad, y: pt.y - pad, width: pad * 2, height: pad * 2 };
+    expandDirtyBounds(state, rect);
+    compositeDirtyRect(state, rect);
+  }
   return true;
 }
 
@@ -162,30 +166,37 @@ export function continueStroke(point: CanvasPoint): void {
   const distance = Math.hypot(dx, dy);
   if (distance < 0.5) return;
 
+  const symMode = state.options.symmetryMode ?? 'off';
+  const prevSym = getSymmetricPoints(state.lastPoint, state.width, state.height, symMode);
+  const nextSym = getSymmetricPoints(point, state.width, state.height, symMode);
   const spacing = Math.max(1, state.options.size * 0.18);
   const steps = Math.max(1, Math.ceil(distance / spacing));
   for (let i = 1; i <= steps; i += 1) {
     const t = i / steps;
-    stampDab(
-      strokeCtx,
-      state.options,
-      state.lastPoint.x + dx * t,
-      state.lastPoint.y + dy * t,
-      state.pattern,
-      state.customBrushCanvas,
+    const basePts = getSymmetricPoints(
+      { x: state.lastPoint.x + dx * t, y: state.lastPoint.y + dy * t },
+      state.width,
+      state.height,
+      symMode,
     );
+    for (const pt of basePts) {
+      stampDab(strokeCtx, state.options, pt.x, pt.y, state.pattern, state.customBrushCanvas);
+    }
   }
 
   const pad = Math.ceil(state.options.size / 2) + 2;
-  const minX = Math.min(state.lastPoint.x, point.x) - pad;
-  const minY = Math.min(state.lastPoint.y, point.y) - pad;
-  const maxX = Math.max(state.lastPoint.x, point.x) + pad;
-  const maxY = Math.max(state.lastPoint.y, point.y) + pad;
-  const rect: DirtyRect = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
-
+  for (let k = 0; k < nextSym.length; k += 1) {
+    const a = prevSym[k] ?? nextSym[k]!;
+    const b = nextSym[k]!;
+    const minX = Math.min(a.x, b.x) - pad;
+    const minY = Math.min(a.y, b.y) - pad;
+    const maxX = Math.max(a.x, b.x) + pad;
+    const maxY = Math.max(a.y, b.y) + pad;
+    const rect: DirtyRect = { x: minX, y: minY, width: maxX - minX, height: maxY - minY };
+    expandDirtyBounds(state, rect);
+    compositeDirtyRect(state, rect);
+  }
   state.lastPoint = { ...point };
-  expandDirtyBounds(state, rect);
-  compositeDirtyRect(state, rect);
 }
 
 export function endStroke(): CompletedStrokePatch | null {

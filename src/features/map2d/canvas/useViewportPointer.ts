@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef } from 'react';
 import type Konva from 'konva';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
+import { handleCartographyPointerDown, handleCartographyPointerMove } from '../cartography/cartographyPointerHandlers';
+import { useCartographyStore } from '../cartography/useCartographyStore';
 import { beginStroke, cancelActiveStroke, continueStroke, endStroke, isStrokeActive } from './brushEngine';
 import { executeBucketFill, executeLassoFill } from './fillEngine';
 import { beginMorphStroke, cancelActiveMorphStroke, endMorphStroke, isMorphStrokeActive } from './morphEngine';
@@ -121,17 +123,13 @@ export function useViewportPointer({
 
   const finishInteraction = useCallback(() => {
     if (isStrokeActive()) {
-      const patch = endStroke();
-      const layerId = activeStrokeLayerIdRef.current;
-      activeStrokeLayerIdRef.current = null;
+      const patch = endStroke(); const layerId = activeStrokeLayerIdRef.current; activeStrokeLayerIdRef.current = null;
       if (layerId) rasterLayerRefs.current.get(layerId)?.batchDraw();
       if (patch) commitRasterStroke(patch.layerId, patch.rect, patch.before, patch.after);
     }
     if (isMorphStrokeActive()) {
       flushMorphNow();
-      const patch = endMorphStroke();
-      const layerId = activeStrokeLayerIdRef.current;
-      activeStrokeLayerIdRef.current = null;
+      const patch = endMorphStroke(); const layerId = activeStrokeLayerIdRef.current; activeStrokeLayerIdRef.current = null;
       if (layerId) rasterLayerRefs.current.get(layerId)?.batchDraw();
       if (patch) commitRasterStroke(patch.layerId, patch.rect, patch.before, patch.after);
     }
@@ -196,7 +194,7 @@ export function useViewportPointer({
     if (event.evt.button !== 0) return;
     const mapPt = getMapPoint(stage);
     if (!mapPt) return;
-
+    if (handleCartographyPointerDown(activeTool, mapPt, resolveForTool)) return;
     if (activeTool === 'stamp') {
       const layerId = resolveForTool('object');
       if (!layerId) return;
@@ -243,9 +241,8 @@ export function useViewportPointer({
       const layerId = resolveForTool('raster');
       if (!layerId) return;
       setSelectedNodeIds([]);
-      if (beginStroke({ layerId, mode: activeTool === 'eraser' ? 'eraser' : 'brush', brushTip, eraserStyle, size: activeTool === 'eraser' ? eraserSize : brushSize, opacity: activeTool === 'eraser' ? eraserOpacity : brushOpacity, colorHex: selectedColorHex, textureId: selectedTextureId, customBrushId: selectedCustomBrushId }, mapPt)) {
-        activeStrokeLayerIdRef.current = layerId;
-        rasterLayerRefs.current.get(layerId)?.batchDraw();
+      if (beginStroke({ layerId, mode: activeTool === 'eraser' ? 'eraser' : 'brush', brushTip, eraserStyle, size: activeTool === 'eraser' ? eraserSize : brushSize, opacity: activeTool === 'eraser' ? eraserOpacity : brushOpacity, colorHex: selectedColorHex, textureId: selectedTextureId, customBrushId: selectedCustomBrushId, symmetryMode: useCartographyStore.getState().symmetryMode }, mapPt)) {
+        activeStrokeLayerIdRef.current = layerId; rasterLayerRefs.current.get(layerId)?.batchDraw();
       }
       return;
     }
@@ -271,6 +268,7 @@ export function useViewportPointer({
     }
     const mapPt = getMapPoint(stage);
     if (!mapPt) return;
+    if (handleCartographyPointerMove(activeTool, mapPt)) return;
     if (marqueeRef.current) { marqueeRef.current.current = mapPt; setDraftRect(rectFromPoints(marqueeRef.current.start, mapPt)); return; }
     if (polygonRef.current) {
       const pts = polygonRef.current.points;

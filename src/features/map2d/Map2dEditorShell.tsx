@@ -1,8 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { Map2dTo3dPayload } from '../../shared/bridge/mapTo3dBridgeTypes';
+import { useTranslation } from '../../shared/i18n';
 import { eventMatchesBinding } from '../../shared/storage/keybindingsStorage';
 import { useAppStore } from '../../shared/store/useAppStore';
 import { ElevateTo3dModal } from './bridge/ElevateTo3dModal';
+import { applyActiveCartoPath } from './cartography/cartographyPointerHandlers';
+import { useCartographyStore } from './cartography/useCartographyStore';
 import { Map2dViewport } from './canvas/Map2dViewport';
 import { Export2dModal } from './export/Export2dModal';
 import { Map2dLeftTools } from './panels/Map2dLeftTools';
@@ -21,6 +24,7 @@ function isEditableElement(target: EventTarget | null): boolean {
 }
 
 export function Map2dEditorShell({ onElevateTo3d, ...topBarProps }: Map2dEditorShellProps) {
+  const { t } = useTranslation();
   const [isSpacePanning, setIsSpacePanning] = useState(false);
   const leftPanelOpen = useAppStore((state) => state.leftPanelOpen);
   const rightPanelOpen = useAppStore((state) => state.rightPanelOpen);
@@ -32,7 +36,8 @@ export function Map2dEditorShell({ onElevateTo3d, ...topBarProps }: Map2dEditorS
         appState.isCapturingKeybinding ||
         appState.isSettingsModalOpen ||
         appState.isAboutModalOpen ||
-        isEditableElement(event.target)
+        isEditableElement(event.target) ||
+        isEditableElement(document.activeElement)
       ) {
         return;
       }
@@ -86,6 +91,32 @@ export function Map2dEditorShell({ onElevateTo3d, ...topBarProps }: Map2dEditorS
         store.fitToViewport();
         return;
       }
+      if (store.activeTool === 'path') {
+        const carto = useCartographyStore.getState();
+        if (event.key === 'Enter' && carto.pathPoints.length >= 2) {
+          event.preventDefault();
+          applyActiveCartoPath(appState.showToast, t);
+          return;
+        }
+        if (event.key === 'Backspace' && carto.pathPoints.length > 0) {
+          event.preventDefault();
+          carto.popPathPoint();
+          return;
+        }
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          if (carto.pathPoints.length > 0) carto.clearPathPoints();
+          else store.setActiveTool('brush');
+          return;
+        }
+      }
+      if (store.activeTool === 'cartoStamp' && event.key === 'Escape') {
+        event.preventDefault();
+        useCartographyStore.getState().setHoverPoint(null);
+        store.setActiveTool('brush');
+        return;
+      }
+
       if (eventMatchesBinding(event, kb.map2dBrush)) {
         store.setActiveTool('brush');
       } else if (eventMatchesBinding(event, kb.map2dMorph)) {
@@ -124,7 +155,7 @@ export function Map2dEditorShell({ onElevateTo3d, ...topBarProps }: Map2dEditorS
       window.removeEventListener('keyup', handleKeyUp);
       window.removeEventListener('blur', handleBlur);
     };
-  }, [topBarProps.onSave, topBarProps.onSaveAs]);
+  }, [t, topBarProps.onSave, topBarProps.onSaveAs]);
 
   return (
     <div className="flex h-screen w-screen flex-col overflow-hidden bg-app text-foreground select-none">

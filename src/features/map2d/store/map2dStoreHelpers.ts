@@ -76,7 +76,10 @@ export function applyHistoryCommand(
       }
       const next = [...state.layers];
       next.splice(command.index, 0, command.layer);
-      if (command.layer.kind === 'raster') ensureRasterCanvas(command.layer.id);
+      if (command.layer.kind === 'raster') {
+        ensureRasterCanvas(command.layer.id);
+        if (command.rasterData) restoreFullLayer(command.layer.id, command.rasterData);
+      }
       return {
         layers: next,
         activeLayerId: command.layer.id,

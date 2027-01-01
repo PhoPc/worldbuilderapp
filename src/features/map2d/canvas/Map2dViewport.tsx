@@ -3,6 +3,8 @@ import type Konva from 'konva';
 import { Stage } from 'react-konva';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
+import { Map2dCartographyOverlay } from '../cartography/Map2dCartographyOverlay';
+import { useCartographyStore } from '../cartography/useCartographyStore';
 import { createCheckerboardCanvas } from './rasterRegistry';
 import { Map2dTextEditorOverlay } from './Map2dTextEditorOverlay';
 import {
@@ -196,7 +198,7 @@ export function Map2dViewport({ isSpacePanning }: Map2dViewportProps) {
       ? 'cursor-none'
       : activeTool === 'write'
         ? 'cursor-text'
-        : activeTool === 'lasso' || activeTool === 'lassoFill' || activeTool === 'square' || activeTool === 'bucketFill'
+        : activeTool === 'lasso' || activeTool === 'lassoFill' || activeTool === 'square' || activeTool === 'bucketFill' || activeTool === 'path' || activeTool === 'cartoStamp'
           ? 'cursor-crosshair'
           : 'cursor-default';
 
@@ -227,7 +229,7 @@ export function Map2dViewport({ isSpacePanning }: Map2dViewportProps) {
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={finishInteraction}
-          onPointerLeave={() => updatePointerPreviews(null)}
+          onPointerLeave={() => { updatePointerPreviews(null); useCartographyStore.getState().setHoverPoint(null); }}
           onWheel={handleWheel}
         >
           <DocumentBackdropLayer
@@ -256,6 +258,7 @@ export function Map2dViewport({ isSpacePanning }: Map2dViewportProps) {
             onNodeDragStart={handleNodeDragStart}
             onNodeDragEnd={handleNodeDragEnd}
           />
+          <Map2dCartographyOverlay width={width} height={height} panX={panX} panY={panY} scale={scale} />
           <Map2dSelectionOverlay
             panX={panX}
             panY={panY}

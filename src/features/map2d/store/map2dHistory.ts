@@ -19,6 +19,7 @@ export type Map2dHistoryCommand =
       layer: Map2dLayerItem;
       index: number;
       prevActiveLayerId: string;
+      rasterData?: ImageData | null;
     }
   | {
       type: 'layer-remove';

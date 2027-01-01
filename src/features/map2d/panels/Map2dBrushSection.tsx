@@ -1,8 +1,11 @@
 import { memo, useRef } from 'react';
 import { Circle, Grid2x2, Paintbrush, Plus, Sparkles, Square } from 'lucide-react';
+import { SelectField, type SelectOption } from '../../../shared/components/SelectField';
 import { useAppStore } from '../../../shared/store/useAppStore';
 import { useTranslation } from '../../../shared/i18n';
 import { registerCustomBrushFromFile } from '../canvas/customBrushRegistry';
+import type { SymmetryMode } from '../cartography/symmetryMath';
+import { useCartographyStore } from '../cartography/useCartographyStore';
 import { useMap2dStore } from '../store/useMap2dStore';
 import type { BrushTip } from '../types';
 
@@ -24,6 +27,17 @@ export const Map2dBrushSection = memo(function Map2dBrushSection() {
   const setBrushSize = useMap2dStore((state) => state.setBrushSize);
   const addCustomBrush = useMap2dStore((state) => state.addCustomBrush);
   const selectCustomBrush = useMap2dStore((state) => state.selectCustomBrush);
+  const symmetryMode = useCartographyStore((state) => state.symmetryMode);
+  const setSymmetryMode = useCartographyStore((state) => state.setSymmetryMode);
+
+  const symmetryOptions: SelectOption[] = [
+    { value: 'off', label: t('carto.symOff') },
+    { value: 'vertical', label: t('carto.symVertical') },
+    { value: 'horizontal', label: t('carto.symHorizontal') },
+    { value: 'quad', label: t('carto.symQuad') },
+    { value: 'radial6', label: t('carto.symRadial6') },
+    { value: 'radial8', label: t('carto.symRadial8') },
+  ];
 
   const brushTips: ReadonlyArray<{ id: BrushTip; label: string; icon: typeof Circle }> = [
     { id: 'round', label: t('map2d.brushRound'), icon: Circle },
@@ -163,6 +177,16 @@ export const Map2dBrushSection = memo(function Map2dBrushSection() {
             className="h-7 w-full rounded-[4px] border border-border-strong bg-input px-2 font-mono text-[11px] text-foreground outline-none focus:border-accent"
           />
         </label>
+      </div>
+
+      <div className="space-y-1">
+        <span className="block text-[10px] text-muted">{t('carto.symmetryLabel')}</span>
+        <SelectField
+          value={symmetryMode}
+          options={symmetryOptions}
+          onChange={(val) => setSymmetryMode(val as SymmetryMode)}
+          ariaLabel={t('carto.symmetryLabel')}
+        />
       </div>
     </section>
   );

@@ -10,7 +10,9 @@ export type Map2dTool =
   | 'stamp'
   | 'eraser'
   | 'pan'
-  | 'write';
+  | 'write'
+  | 'path'
+  | 'cartoStamp';
 
 export type BrushTip = 'round' | 'square' | 'soft' | 'textured' | 'custom';
 

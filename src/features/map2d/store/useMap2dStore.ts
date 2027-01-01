@@ -4,6 +4,7 @@ import { clearCustomFonts, getBuiltInFonts } from '../canvas/fontRegistry';
 import { resetRasterRegistry } from '../canvas/rasterRegistry';
 import { clearCustomStamps, getBuiltInStamps } from '../canvas/stampRegistry';
 import { clearCustomTextures, getBuiltInTextures } from '../canvas/textureRegistry';
+import { useCartographyStore } from '../cartography/useCartographyStore';
 import type {
   BrushTextureItem, BrushTip, CustomBrushItem, DirtyRect, EraserStyle, FillMode,
   LayerKind, LayerResolutionResult, Map2dAreaSelection, Map2dFontItem, Map2dLayerItem,
@@ -71,6 +72,7 @@ interface Map2dState {
   openExportModal: () => void; closeExportModal: () => void;
   openElevate3dModal: () => void; closeElevate3dModal: () => void;
   addLayer: (kind: LayerKind, name: string) => Map2dLayerItem;
+  addRasterLayerWithData: (name: string, rasterData: ImageData) => Map2dLayerItem;
   toggleLayerVisibility: (id: string) => void; toggleLayerLock: (id: string) => void; renameLayer: (id: string, name: string) => void;
   setLayerOpacity: (id: string, opacity: number) => void; commitLayerOpacity: (id: string, beforeOpacity: number, afterOpacity: number) => void;
   deleteLayer: (id: string) => void; moveLayer: (id: string, direction: 'up' | 'down') => void;
@@ -111,6 +113,7 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
 
     initNewProject: (projectName, width, height, id) => {
       clearCustomStamps(); clearCustomTextures(); clearCustomBrushes(); clearCustomFonts();
+      useCartographyStore.getState().resetCartographyDrafts();
       const layers = createInitialLayers();
       resetRasterRegistry(width, height, layers.filter((l) => l.kind === 'raster').map((l) => l.id));
       clearHistory();
@@ -127,6 +130,7 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
 
     hydrateProject: (snapshot) => {
       clearHistory();
+      useCartographyStore.getState().resetCartographyDrafts();
       const { viewportWidth, viewportHeight } = get();
       const canFit = viewportWidth > 0 && viewportHeight > 0;
       const fit = canFit ? computeFitTransform(snapshot.width, snapshot.height, viewportWidth, viewportHeight) : { zoom: 100, panX: 0, panY: 0 };
@@ -195,7 +199,7 @@ export const useMap2dStore = create<Map2dState>((set, get) => {
 
     commitRasterStroke: (layerId, rect, before, after) => {
       pushHistoryCommand({ type: 'raster-patch', layerId, rect, before, after });
-      set({ isDirty: true, ...getHistoryFlags() });
+      set((s) => ({ isDirty: true, rasterVersion: s.rasterVersion + 1, ...getHistoryFlags() }));
     },
     undo: () => {
       const cmd = popUndoCommand(); if (!cmd) return;

@@ -3,6 +3,7 @@ import {
   captureFullLayer,
   ensureRasterCanvas,
   removeRasterCanvas,
+  restoreFullLayer,
 } from '../canvas/rasterRegistry';
 import { getHistoryFlags, pushHistoryCommand } from './map2dHistory';
 import {
@@ -37,6 +38,29 @@ export function createLayerActions(set: Map2dSetFn, get: Map2dGetFn) {
 
   return {
     addLayer,
+
+    addRasterLayerWithData: (name: string, rasterData: ImageData): Map2dLayerItem => {
+      const prevActiveLayerId = get().activeLayerId;
+      const layer: Map2dLayerItem = {
+        id: createActionUid('layer'),
+        name,
+        kind: 'raster',
+        visible: true,
+        opacity: 100,
+        locked: false,
+      };
+      const index = get().layers.length;
+      ensureRasterCanvas(layer.id);
+      restoreFullLayer(layer.id, rasterData);
+      pushHistoryCommand({ type: 'layer-add', layer, index, prevActiveLayerId, rasterData });
+      set((state) => ({
+        layers: [...state.layers, layer],
+        activeLayerId: layer.id,
+        rasterVersion: state.rasterVersion + 1,
+        ...getHistoryFlags(),
+      }));
+      return layer;
+    },
 
     toggleLayerVisibility: (id: string) => {
       const layer = get().layers.find((item) => item.id === id);
