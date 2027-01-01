@@ -215,7 +215,7 @@ export function stepWalkPhysics(
   const dt = Math.min(0.05, Math.max(0.001, rawDt));
   const bodyH = input.crouching ? PLAYER_CROUCH_HEIGHT : PLAYER_HEIGHT;
   const rHeights = input.crouching ? CROUCH_RAY_HEIGHTS : RAY_HEIGHTS;
-  const speed = input.crouching ? CROUCH_SPEED : input.sprint ? SPRINT_SPEED : WALK_SPEED;
+  const speed = input.sprint ? SPRINT_SPEED : input.crouching ? CROUCH_SPEED : WALK_SPEED;
   const sinY = Math.sin(input.yawRad);
   const cosY = Math.cos(input.yawRad);
   let moveX = -sinY * input.forward + cosY * input.right;
